@@ -1,5 +1,41 @@
 # Change history
 
+## Web v0.4.0: redesigned, touch-friendly interface
+
+- **New mobile-first layout.** On phones the photo fills the screen, with a
+  bottom tab bar (Light, Color, Balance, Geometry, Local, Inspect) and chips
+  that show one large, thumb-friendly slider at a time. Desktops, tablets and
+  landscape phones get a sidebar listing every slider in the active tab.
+- **Touch gestures:** drag the before/after divider with a finger (anywhere
+  on a fitted photo), pinch to zoom, one-finger pan when zoomed in, and
+  double-tap to zoom in and back out. Mouse users get the same plus
+  Ctrl + wheel zoom, Space + drag pan and double-click zoom.
+- **Before / Split / After** view buttons; the divider knob is a keyboard
+  accessible slider (arrow keys, Home, End).
+- Slider values are shown with units (for example "+0.35 EV", "1.20×",
+  "−2.5°"); tap the value to type an exact number, comma decimals included.
+  Each slider has a reset button, and its track highlights the change from
+  the default. Chips show a dot when their control has been changed.
+- Color pickers replace hex text boxes for blue recoloring and the white
+  balance target. Moving a regional-gradient slider switches the gradient
+  on automatically.
+- Gradient handles, the analysis box and the neutral-patch rectangle are now
+  drawn at a constant on-screen size, so they stay visible and easy to grab
+  on high-resolution phone screens. Gradient handles appear only in the
+  Local tab.
+- Secondary actions (sample photo, presets, reset all) moved into a ⋯ menu;
+  tool modes show a banner with a Cancel button for touch screens.
+- Code reorganized into small documented modules: `panel-config.js`,
+  `control-values.js`, `interaction.js`, `controls-ui.js` and `overlays.js`.
+  The image engines are unchanged, so presets and exports behave as before.
+- New unit tests for panel layout, value formatting and parsing, gesture
+  priority, pinch and double-tap math, and HTML/JavaScript consistency (every
+  element id used by the app exists; no network calls). New Playwright
+  browser tests drive the page with simulated touch and mouse input.
+  GitHub Actions runs both.
+- Documentation now describes GitHub Pages hosting instead of Cloudflare
+  Pages.
+
 ## Desktop v1.7: select an object and correct only its pixels
 
 - Added **Select object...** in the main desktop toolbar, with a zoomable

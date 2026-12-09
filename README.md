@@ -7,14 +7,17 @@ original Python `HueSatVal3.py` engine.
 
 | Edition | Status | How to run |
 | --- | --- | --- |
-| **Web v0.3.2** | Browser-based photo editor with zoom/pan and analysis ROIs (no server uploads) | Open `web/` through a static HTTP server, or deploy it to Cloudflare Pages |
+| **Web v0.4.0** | Touch-friendly browser photo editor for phones, tablets and desktops (no server uploads) | **[Open it online](https://scorputer.github.io/PicVidFix/web/)** (GitHub Pages), or serve `web/` locally |
 | **Desktop v1.7** | Python image/video editor with dynamic subject-region exposure and region inspector | `py video_color_gui.py` |
 | **Standalone v1.5** | Same desktop app in a single Python file | `py HueSatVal_v1_5_standalone.py` |
 
 ## Web quick start
 
-The web application requires no package installation or backend. From this
-repository's root directory:
+**Use it online:** <https://scorputer.github.io/PicVidFix/web/>. Nothing to
+install, and your photos never leave your device.
+
+**Run it locally** (no packages or build step needed). From this repository's
+root directory:
 
 ```powershell
 py -m http.server 8787
@@ -22,24 +25,38 @@ py -m http.server 8787
 
 Open **http://localhost:8787/web/** in your browser.
 
-Web v0.3.2 supports photo loading, precise controls, correction presets,
-neutral-patch white balance, before/after comparison, and PNG export.
-It now includes geometric straightening/perspective and editable graduated
-foreground/background or radial exposure masks.
-A live pixel-position readout reports native-resolution X/Y coordinates while
-hovering or tapping the preview. Zoom/pan controls let you inspect a 5K image
-without reducing its stored resolution. **Draw box** selects a persistent,
-non-destructive rectangle with X/Y/W/H and four-corner coordinates,
-plus downloadable ROI JSON.
+Web v0.4.0 has a redesigned, mobile-first interface:
+
+- **Phones:** the photo fills the screen; a bottom tab bar (Light, Color,
+  Balance, Geometry, Local, Inspect) and a row of chips choose one large,
+  thumb-friendly slider at a time.
+- **Desktops and tablets:** a sidebar lists every slider in the active tab.
+- **Touch gestures:** drag the before/after divider with a finger, pinch to
+  zoom, drag to pan, double-tap to zoom in and out.
+- Exposure, tone, color, sharpness, white balance (pick a neutral area),
+  selective blue recoloring, straighten/perspective/flip, a draggable
+  linear or radial regional gradient, presets, full-resolution PNG export,
+  and a pixel-exact analysis bounding box with JSON export.
+
 Preview and export use the same JavaScript processing function. For speed, the
 preview runs at a reduced resolution while export runs at full resolution,
-so fine detail and edge feathering can differ slightly. The current web
-edition does **not** process video yet; use the desktop application.
+so fine detail and edge feathering can differ slightly. The web edition does
+**not** process video yet; use the desktop application. See
+[web/README.md](web/README.md) for a full guide.
 
-**Deploy on Cloudflare Pages for free:** Connect this GitHub repository, choose
-`main`, select no framework, leave the build command blank, and set
-the output directory to **`web`**. See [web/README.md](web/README.md) for
-full details. Cloudflare account setup is user-operated.
+### Hosting on GitHub Pages
+
+The live site is served by GitHub Pages straight from this repository's
+files; there is no build step. To set it up (or check it), open the
+repository's **Settings → Pages** and choose **Deploy from a branch** with
+branch `main` and folder `/ (root)`. The app then lives at
+`https://<user>.github.io/PicVidFix/web/`. The empty `.nojekyll` file tells
+Pages to publish files exactly as they are, without Jekyll processing. Each
+push to the published branch updates the site, usually within a few minutes.
+
+Any static web host also works: publish the `web/` folder as-is. The page
+must be served over `http://` or `https://`; opening `index.html` directly
+as a `file://` URL does not work because browsers block module workers there.
 
 ## Desktop quick start (Windows / Python 3.10+)
 
@@ -123,7 +140,7 @@ are outside its current scope.
 
 ## Project layout
 
-- `web/`: Browser photo editor, static assets, Node unit tests and deployment docs
+- `web/`: Browser photo editor (static HTML/CSS/JavaScript), unit and browser tests, and docs
 - `video_color_gui.py`: Current Python GUI
 - `color_pipeline.py`: Shared Python correction engine
 - `region_inspector.py`: Dedicated desktop zoom/pan and ROI annotation tool
@@ -139,17 +156,31 @@ are outside its current scope.
 - `baseline/`: Original unmodified `HueSatVal3.py`
 - `versions/`: Historical GUI source snapshots
 - `CHANGELOG.md`: Version history and known recovery gaps
-- `.github/workflows/`: Desktop smoke tests and web checks
+- `.github/workflows/`: Desktop smoke tests, web unit tests and web browser (end-to-end) tests
+- `.nojekyll`: Tells GitHub Pages to publish files as-is
 
 ## Testing
 
-Web engine and syntax checks require Node.js 20+:
+Web syntax checks and unit tests require Node.js 20+ and no packages:
 
 ```powershell
 cd web
 npm run check
 npm test
 ```
+
+Browser (end-to-end) tests drive the real page with simulated touch and
+mouse input in headless Chromium. They need Playwright:
+
+```powershell
+cd web
+npm install --no-save playwright
+npx playwright install chromium
+npm run test:e2e
+```
+
+GitHub Actions runs all of these automatically on every push and pull
+request that touches `web/`.
 
 Desktop test requirements:
 

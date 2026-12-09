@@ -10,3 +10,8 @@ venv/
 *_graded.mp4
 *_graded.png
 .huesatval_export_*/
+
+# Web: Playwright is installed on demand for browser tests, never committed
+node_modules/
+package-lock.json
+test-results/

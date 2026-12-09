@@ -1,115 +1,149 @@
-# PicVidFix Web v0.3.2
+# PicVidFix Web v0.4.0
 
-A free static photo editor that performs processing locally in the browser.
-Deploy to Cloudflare Pages, GitHub Pages, or any static HTTP server. It uses no
-server uploads, paid image-processing API, package installation, or cloud jobs.
+A free photo editor that runs entirely in your browser. Photos are processed
+on your own device: nothing is uploaded, and there are no accounts, ads,
+trackers or third-party scripts.
 
-## Included features
+**Try it:** <https://scorputer.github.io/PicVidFix/web/>
 
-- Image open, drag and drop, and an offline-generated demo image
-- Precise numeric inputs and sliders for exposure, tone, color and sharpness
-- Split before/after comparison
-- Live X/Y pixel coordinates on image hover or touch, scaled to full image resolution
-- **Zoom:** Fit, 100%, zoom buttons, slider, Ctrl + wheel; scroll or pan images
-- **Bounding box:** draw one persistent rectangle, view X/Y/W/H and export JSON
-- White-balance calibration from a neutral patch
-- Selective blue replacement
-- **Geometry:** straighten/rotate, vertical/horizontal perspective, flip
-- **Local correction:** draggable linear foreground/background or radial masks
-- Regional exposure and saturation with smooth feathering
-- Individual controls, geometry and gradient reset buttons
-- JSON presets retaining geometry and gradient handle coordinates
-- Original-resolution PNG export through the same processing functions
-- Web Workers keep editing responsive and avoid server processing
-- Friendly link to desktop version for videos and oversized images
+It works on phones, tablets and desktops. The interface rearranges itself
+for the screen it is on.
 
-## Use the new correction tools
+## Quick tour
 
-### Geometry
+### On a phone
 
-Open **Geometry**, drag the straighten slider to level a horizon, and use
-vertical or horizontal perspective to adjust converging lines. Flip controls
-mirror the image. Geometry keeps the original canvas size, so rotated corners
-can become transparent. Reset Geometry restores all geometry defaults.
+```
+┌──────────────────────────────┐
+│ ◈ PicVidFix   Open  Export ⋯ │  top bar
+├──────────────────────────────┤
+│                              │
+│   BEFORE  ┃  AFTER           │  the photo; drag anywhere to move
+│           ◀▶                 │  the divider, pinch to zoom
+│           ┃                  │
+│ [Before|Split|After]  − Fit +│  view and zoom controls
+├──────────────────────────────┤
+│ (Exposure)(Brightness)(…)    │  chips pick one adjustment
+│ Exposure (EV)        +0.35 EV│
+│ ━━━━━━━━━━━━━●━━━━━━━━━━━━━  │  one large slider
+├──────────────────────────────┤
+│ ☼     ◇     ⚖     ⌗     ▤   ⊕│  tabs
+│Light Color Balance Geo Local │
+└──────────────────────────────┘
+```
 
-### Regional gradient
+1. Tap **Choose a photo** (or **Try a sample**).
+2. Pick a tab at the bottom, tap a chip, and drag the slider.
+3. Drag across the photo to move the before/after divider.
+4. Tap **Export** to save a full-resolution PNG to your device.
 
-Open **Regional gradient**, enable **Apply regional adjustments**, and select
-either **Linear** or **Radial**. Drag the **Full** handle over the subject or
-foreground to receive all of the correction. Drag the **Fade** handle into the
-area that should be preserved. Change regional exposure and saturation.
-**Swap direction** interchanges the handles. Untick **Show draggable handles**
-for an unobstructed preview. Gradient handles are stored as normalized
-coordinates to preserve their positions when exporting at original resolution.
+A small dot on a chip means that adjustment has been changed. Turn the
+phone sideways for a sidebar that lists all sliders at once.
 
-This release supports **one gradient at a time**, not brush masks, segmentation
-or multiple combined masks. Geometry and color adjustments are non-destructive
-until export. No AI subject-tracking or video editing exists in the browser yet.
+### On a desktop or tablet
 
-## Zoom, pan, and large images
+The photo fills the left side and a sidebar on the right lists every slider
+in the active tab. You can also drag and drop a photo onto the page.
 
-The browser accepts images up to 24 megapixels and input files up to 75 MB
-(subject to available device memory). A 5000 × 3500 photo is under the pixel
-limit. Use **Fit** to view the whole image, **100%** to inspect source-sized
-pixels, or the zoom slider and +/- buttons for intermediate magnification.
-The editor adds scrollbars when the image exceeds the viewport; you can also
-activate **Pan** or hold Space while dragging. Ctrl + mouse wheel zooms around
-the pointer. These operations change *only* the preview viewport and never
-downsample or overwrite the original file.
+### Gestures and shortcuts
 
-For speed, extremely high zoom levels can display an upscaled preview rather
-than reading every full-resolution pixel. Export remains original resolution.
+| Action | Touch | Mouse / keyboard |
+| --- | --- | --- |
+| Move the before/after divider | Drag on the photo (or the round knob) | Drag the knob or line; arrow keys when the knob is focused |
+| Zoom | Pinch, or double-tap | Ctrl + scroll wheel (trackpad pinch), double-click, **−** / **+** |
+| Fit ↔ 100% | Tap the zoom read-out | Click the zoom read-out |
+| Pan a zoomed photo | Drag with one finger | Drag, or hold Space and drag, or middle-button drag |
+| Exact value | Tap the number beside a slider and type it | Click the number and type; Enter to apply, Esc to cancel |
+| Reset one slider | Tap ↺ | Click ↺, or double-click the slider |
+| Cancel a tool | Tap **Cancel** in the banner | Esc |
 
-## Select an analysis bounding box
+When the photo is zoomed in, a drag pans the photo; grab the divider's
+knob to move the divider. Typed values accept a comma or a point as the
+decimal separator.
 
-Click **Draw box**, then drag from one image corner to the opposite corner.
-The rectangle remains visible while editing, changing zoom, or panning.
-Click **Draw box** again to replace it with another rectangle. Use
-**Clear box** to remove it. **Export box JSON** downloads the rectangle
-coordinates together with the original image dimensions, filename, and
-normalized coordinates.
+## The tabs
 
-The readout uses **X/Y** for the top-left position and **W/H** for the width
-and height.
-A second readout shows **TL, TR, BL, BR**, the four included pixel corners,
-updated live during drawing. For a rectangle at X=100, Y=200, W=300, H=150,
-BR is (399, 349). The corners are inclusive while JSON x2/y2 remain exclusive. Coordinates are zero-based on the *output* image canvas after
-geometry correction. JSON uses half-open bounds: `x2 = x + width`,
-`y2 = y + height`. A 1-pixel rectangle has width and height 1.
-The overlay is **not** burned into the corrected PNG.
+| Tab | What it does |
+| --- | --- |
+| **Light** | Exposure (EV), brightness, contrast, highlights, shadows, gamma |
+| **Color** | Saturation, vibrance, sharpness, and **Recolor blues**: replace blue hues (the *Blue low/high* range) with a color you pick |
+| **Balance** | Red, green and blue gains. **Pick neutral area**, then drag over something white or gray, and the gains are calculated for you. *Target* sets what that area should become (normally white). |
+| **Geometry** | Straighten (degrees), vertical and horizontal perspective, flips. The canvas size is kept, so rotated corners become transparent in the PNG. |
+| **Local** | A **regional gradient** that changes exposure and saturation in part of the photo. Drag the **● Full** handle onto the area to correct and the **○ Fade** handle toward the area to protect. Choose **Linear** (for example sky versus foreground) or **Radial** (a spotlight). Moving a regional slider switches the gradient on automatically. Handles only appear while this tab is open. |
+| **Inspect** | Fit / 100% zoom, the pointer's pixel position, and an analysis **bounding box** (below) |
 
-The region is an analysis annotation, not an additional exposure mask yet.
-Creating a box temporarily gives it pointer priority over gradient handles
-and white-balance selection; normal tools become available again when
-drawing mode is finished. Your next image starts with no selected box.
+The **⋯** menu has: Try sample photo, Save preset, Load preset, Reset all
+adjustments, and a link to the source and the desktop app.
 
-## Pixel position readout
+### Presets
 
-Move your mouse or pointer across the image. The small on-image HUD and
-footer show **X** (horizontal) and **Y** (vertical) in zero-based coordinates
-(upper-left is 0, 0). The position is calculated against the original image's
-full pixel dimensions, not the downsampled preview. You can also tap the
-image on a touch device.
+**Save preset** downloads a small JSON file containing every adjustment,
+including geometry and gradient handle positions. **Load preset** applies one
+to the current photo. Presets saved by the Python desktop app can be loaded
+too (its channel order and blue-range names are converted automatically).
 
-With geometry enabled, the coordinates refer to the **output image canvas**
-rather than the corresponding source-image pixel before warping. The before
-and after views remain aligned on that canvas. Leaving the image clears the
-hover readout (touch keeps the last tapped position).
+### Analysis bounding box
 
-## Local preview and export caveats
+In **Inspect**, tap **Draw box** and drag from one corner to the opposite
+corner. The read-outs show:
 
-The original and corrected previews are both geometrically transformed, so
-split-view comparison remains aligned. The preview uses reduced-resolution
-pixels for speed, while export uses original-resolution pixels, allowing slight
-differences in sharpening, feathering and image resampling. Conversion and
-color profile behavior may differ from the OpenCV desktop implementation.
+- **Box:** `X`, `Y` (top-left pixel) and `W`, `H` (width and height)
+- **Corners:** the four *inclusive* corner pixels TL, TR, BL, BR. For a box at
+  X=100, Y=200, W=300, H=150, BR is (399, 349).
 
-Geometry produces transparent border pixels instead of automatically cropping.
-Strong perspective settings can introduce stretched or clipped regions. The
-browser limits images to 24 megapixels and input files to 75 MB to reduce
-out-of-memory crashes. Please preserve your original images.
+**Box JSON ↓** downloads the box with the photo's file name, size and
+normalized coordinates. JSON uses half-open bounds (`x2 = x + width`,
+`y2 = y + height`), which suit crops and array slicing. Coordinates are
+zero-based pixels on the full-resolution *output* canvas, after geometry.
+The box is an annotation only and is never drawn into exports.
 
-## Run locally
+### Pixel position
+
+On a desktop, the pixel under the mouse is shown above the photo. On a
+phone, open **Inspect** and touch the photo. Positions are zero-based
+(top-left is 0, 0) and always refer to the full-resolution image, not the
+smaller preview.
+
+## Limits and accuracy
+
+- Photos up to **24 megapixels** and **75 MB** (to avoid running out of
+  memory in the browser). A 5000 × 3500 photo is fine.
+- The live preview is rendered at a reduced size for speed; **Export** always
+  processes the full-resolution original. Sharpening and feathering can look
+  slightly different between the two.
+- Colors can differ slightly from the OpenCV-based desktop edition.
+- One regional gradient at a time; no brushes or object masks yet.
+- **No video** in the browser yet. Use the desktop edition.
+
+Please keep your original photos; exports are always saved as new files.
+
+## How it works (for developers)
+
+There is **no build step and no dependencies**: plain HTML, CSS and
+JavaScript modules served as static files.
+
+| File | Purpose |
+| --- | --- |
+| `index.html` | Page structure: top bar, photo viewer, and one `<section>` per tab |
+| `styles.css` | Mobile-first styles; a `@media` block switches to the sidebar layout |
+| `app.js` | Controller: state, gestures, preview worker, open/export/presets |
+| `controls-ui.js` | Builds tabs, chips and slider rows from `panel-config.js` |
+| `panel-config.js` | Which slider goes in which tab, and how its value is displayed |
+| `control-values.js` | Pure helpers: value formatting, typed-input parsing, slider fill |
+| `interaction.js` | Pure gesture logic: which action a drag starts, pinch and double-tap math |
+| `overlays.js` | Draws gradient handles, the analysis box and the white-balance rectangle |
+| `color-engine.js` | Color corrections (same stage order as the Python `color_pipeline.py`) |
+| `spatial-engine.js` | Geometry warp and regional gradient |
+| `worker.js` | Runs the engines in a background thread for preview and export |
+| `viewport-zoom.js`, `pixel-coordinates.js`, `region-box.js` | Zoom, coordinate and box math |
+| `scripts/check-syntax.mjs` | Syntax-checks every `.js` file |
+
+Image processing modules have no DOM dependencies, so the same code runs in
+the worker, in the page and in Node.js tests. The interface logic that is
+easy to get wrong (gesture priority, value parsing, panel layout) lives in
+small pure modules with unit tests.
+
+### Run locally
 
 From the repository root:
 
@@ -117,42 +151,57 @@ From the repository root:
 py -m http.server 8787
 ```
 
-Open <http://localhost:8787/web/>. Do not use a direct `file://` URL;
-module Web Workers typically require an HTTP or HTTPS origin.
+Open <http://localhost:8787/web/>. Opening `index.html` directly as a
+`file://` URL does not work, because browsers only allow module workers on
+`http://` and `https://` pages.
 
-## Run automated checks
+### Tests
 
-Requires Node.js 20+; no dependencies or npm install needed:
+Unit tests and syntax checks need Node.js 20+ and nothing else:
 
 ```powershell
 cd web
-npm run check
-npm test
+npm run check   # syntax-check every JavaScript file
+npm test        # unit tests (tests/*.test.mjs)
 ```
 
-## Publish on Cloudflare Pages with $0 hosting
+Browser tests (`tests/e2e/`) open the real page in headless Chromium and
+use it with simulated **touch** (divider drags, pinch, double-tap, panning,
+gradient handles, box drawing) and **mouse/keyboard** input:
 
-1. In Cloudflare, create a **Pages** project connected to GitHub.
-2. Connect `scorputer/PicVidFix`, branch `main`.
-3. Choose no framework, leave the build command empty, set the **root directory
-   to the repository root** and the **output directory to `web`**.
-4. Deploy to the generated `*.pages.dev` site.
+```powershell
+cd web
+npm install --no-save playwright
+npx playwright install chromium
+npm run test:e2e
+```
 
-Dashboard wording and free-tier limits can change. The site does not require
-Cloudflare Containers or R2.
+GitHub Actions (`.github/workflows/web-tests.yml`) runs both on every push
+and pull request that changes `web/`.
+
+### Publish
+
+The site is a folder of static files, so any static host works.
+
+**GitHub Pages** (what the live site uses): in the repository's
+**Settings → Pages**, choose **Deploy from a branch**, branch `main`, folder
+`/ (root)`. The app is then at `https://<user>.github.io/PicVidFix/web/`.
+The repository's `.nojekyll` file makes Pages publish files exactly as they
+are.
 
 ## Privacy
 
-All local image processing is performed in a browser Worker. Source image
-bytes are not transmitted to a processing server by this application. The
-application makes no network calls to transmit user images, but the hosting
-provider still serves static website assets.
+All image processing happens in this browser, in a Web Worker. Photo data is
+never sent anywhere by this application, and a unit test fails if any
+script gains a network call (`fetch`, `XMLHttpRequest`, `WebSocket`, and
+similar). Your web host still serves the app's own files, as with any
+website.
 
-## Future improvements
+## Ideas for the future
 
-- Promote an analysis ROI to a reusable exposure, color or tracking mask
-- Luminance masks for highlights, shadows, and subject protection
-- Multiple editable masks with blend/combination modes
-- Edge-aware masking, semantic subject segmentation
-- Tone curves, lens distortion correction, inpainting, dehazing
-- Browser video preview and desktop processing handoff
+- Turn the analysis box into a reusable exposure or color mask
+- Luminance masks for highlights and shadows
+- Several masks at once, brushes, and edge-aware or subject masks
+- Tone curves, lens correction, dehaze
+- Undo/redo history
+- Video preview in the browser

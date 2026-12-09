@@ -124,7 +124,7 @@ test("web UI contains all required controls and local-only code", () => {
   const app = readFileSync(resolve(here, "../app.js"), "utf8");
   for (const name of [
     "openButton", "originalCanvas", "correctedCanvas", "downloadButton",
-    "compareSlider", "sampleButton", "loadPresetButton", "savePresetButton"
+    "splitHandle", "sampleButton", "loadPresetButton", "savePresetButton"
   ]) {
     assert.match(html, new RegExp('id="' + name + '"'));
   }
