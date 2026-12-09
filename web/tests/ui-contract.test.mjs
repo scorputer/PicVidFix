@@ -68,6 +68,10 @@ test("the page is set up for phones", () => {
   assert.match(css, /--tap:\s*44px/);
 });
 
+test("the welcome screen keeps the PicVidFix tagline", () => {
+  assert.match(html, /<h1>Restore your <em>memory!<\/em><\/h1>/);
+});
+
 test("the before/after divider is keyboard accessible", () => {
   assert.match(html, /id="splitHandle"[^>]*role="slider"/s);
   assert.match(html, /id="splitHandle"[^>]*tabindex="0"/s);

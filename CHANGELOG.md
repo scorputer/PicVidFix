@@ -8,6 +8,7 @@
 - New `tests/version.test.mjs` fails if `package.json`, the HTML fallback
   text, either README or `CHANGELOG.md` disagree with `version.js`.
 - The web README explains how to release a new version.
+- The "Restore your *memory!*" tagline is back on the welcome screen.
 - Documentation: GitHub Pages now publishes directly from `main`; the
   separate `gh-pages` branch is no longer used.
 

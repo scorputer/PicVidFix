@@ -568,7 +568,17 @@ button:disabled { cursor: not-allowed; opacity: 0.45; }
   text-align: center;
 }
 .empty-art { width: 96px; margin: 0 auto 18px; color: var(--accent); opacity: 0.85; }
-.empty-state h1 { margin: 0 0 8px; font-size: clamp(24px, 6vw, 34px); letter-spacing: -0.02em; }
+.empty-state .eyebrow {
+  margin: 0 0 8px;
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+}
+.empty-state h1 { margin: 0 0 10px; font-size: clamp(30px, 8vw, 46px); line-height: 1.1; letter-spacing: -0.03em; }
+/* The highlighted word of the tagline: upright and in the brand color. */
+.empty-state h1 em { font-style: normal; color: var(--accent); }
 .empty-state p { margin: 0 auto 20px; color: var(--muted); max-width: 40ch; }
 .empty-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-bottom: 22px; }
 .empty-state .empty-hint { margin-bottom: 6px; font-size: 13px; }
