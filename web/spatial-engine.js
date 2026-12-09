@@ -7,6 +7,7 @@
  */
 
 import { correctPixels } from "./color-engine.js";
+import { applyMasks } from "./mask-engine.js";
 
 export const SPATIAL_DEFAULTS = Object.freeze({
   rotation: 0,
@@ -291,11 +292,23 @@ export function applyGradient(source, width, height, input = {}) {
   return output;
 }
 
-export function correctImage(source, width, height, colorSettings = {}, spatialSettings = {}) {
+/**
+ * The complete processing pipeline, shared by preview and export:
+ *   1. geometry (straighten, perspective, flip)
+ *   2. global color corrections
+ *   3. the legacy single regional gradient (old presets only; the editor
+ *      now converts it to a mask, so it is normally switched off)
+ *   4. masks (local adjustments), in stacking order
+ *
+ * Returns the geometry-corrected "before" image as well, so the
+ * before/after comparison stays aligned.
+ */
+export function correctImage(source, width, height, colorSettings = {}, spatialSettings = {}, masks = []) {
   const before = transformPixels(source, width, height, spatialSettings);
   const globallyCorrected = correctPixels(before, width, height, colorSettings);
+  const withGradient = applyGradient(globallyCorrected, width, height, spatialSettings);
   return {
     before,
-    after: applyGradient(globallyCorrected, width, height, spatialSettings)
+    after: masks.length ? applyMasks(withGradient, width, height, masks) : withGradient
   };
 }

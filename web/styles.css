@@ -113,6 +113,7 @@ button:disabled { cursor: not-allowed; opacity: 0.45; }
 .btn-icon { width: 40px; padding: 0; }
 .btn-small { min-height: 34px; padding: 0 12px; font-size: 13px; }
 .btn-large { min-height: 48px; padding: 0 22px; font-size: 16px; }
+.btn-danger { color: var(--danger); }
 .btn[aria-pressed="true"] {
   background: var(--accent-soft);
   border-color: var(--accent);
@@ -379,6 +380,11 @@ button:disabled { cursor: not-allowed; opacity: 0.45; }
 .menu-list a:hover,
 .menu-list :focus-visible { background: var(--surface-3); outline: none; }
 .menu-list hr { margin: 6px 4px; border: 0; border-top: 1px solid var(--border); }
+.menu-version {
+  margin: 4px 12px 6px;
+  color: var(--muted);
+  font-size: 12px;
+}
 
 .workspace {
   flex: 1;
@@ -433,6 +439,10 @@ button:disabled { cursor: not-allowed; opacity: 0.45; }
    (gradient handles, boxes), then the divider knob. Guides stay readable
    even when they sit on the divider line. */
 .stage .overlay { pointer-events: none; z-index: 2; }
+/* Mask handles can sit right on the divider (both start at the center), so
+   draw the mask guides above the split knob while they are shown. The knob
+   stays visible through the transparent canvas. */
+.stage #maskCanvas { z-index: 4; }
 
 .image-tag {
   position: absolute;
@@ -539,6 +549,7 @@ button:disabled { cursor: not-allowed; opacity: 0.45; }
   background: var(--glass);
   backdrop-filter: blur(8px);
 }
+.history-cluster,
 .zoom-cluster {
   display: inline-flex;
   align-items: center;
@@ -563,7 +574,17 @@ button:disabled { cursor: not-allowed; opacity: 0.45; }
   text-align: center;
 }
 .empty-art { width: 96px; margin: 0 auto 18px; color: var(--accent); opacity: 0.85; }
-.empty-state h1 { margin: 0 0 8px; font-size: clamp(24px, 6vw, 34px); letter-spacing: -0.02em; }
+.empty-state .eyebrow {
+  margin: 0 0 8px;
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+}
+.empty-state h1 { margin: 0 0 10px; font-size: clamp(30px, 8vw, 46px); line-height: 1.1; letter-spacing: -0.03em; }
+/* The highlighted word of the tagline: upright and in the brand color. */
+.empty-state h1 em { font-style: normal; color: var(--accent); }
 .empty-state p { margin: 0 auto 20px; color: var(--muted); max-width: 40ch; }
 .empty-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-bottom: 22px; }
 .empty-state .empty-hint { margin-bottom: 6px; font-size: 13px; }
@@ -665,6 +686,33 @@ button:disabled { cursor: not-allowed; opacity: 0.45; }
   border-radius: 50%;
   background: var(--accent);
 }
+
+/* --- Masks tab ----------------------------------------------------- */
+/* One scrolling row: existing masks, then the "add" buttons. */
+.mask-bar {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  margin: 0 -14px;
+  padding: 2px 14px;
+}
+.mask-bar::-webkit-scrollbar { display: none; }
+.mask-list,
+.mask-add { display: flex; gap: 6px; flex: none; }
+.chip-add { border-style: dashed; }
+/* A switched-off mask is shown faded and struck through. */
+.chip.is-off { opacity: 0.55; text-decoration: line-through; }
+.mask-empty { margin: 2px 0; color: var(--muted); font-size: 13px; }
+.mask-options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+}
+/* With no mask selected there is nothing for the sliders to edit. */
+#panel-masks[data-empty="true"] .chip-row,
+#panel-masks[data-empty="true"] .control-list { display: none; }
 
 /* --- Slider rows ------------------------------------------------------ */
 .control-list { display: flex; flex-direction: column; }
@@ -771,6 +819,12 @@ button:disabled { cursor: not-allowed; opacity: 0.45; }
 @media (min-width: 420px) {
   .privacy-text { display: inline; }
 }
+/* Phones pinch to zoom, so the zoom − / + buttons make room for undo/redo. */
+@media (max-width: 599px) {
+  #zoomIn,
+  #zoomOut { display: none; }
+  .zoom-readout { min-width: 48px; }
+}
 
 /* ------------------------------------------------------------------ */
 /* 6. Wide-screen layout                                               */
@@ -811,6 +865,9 @@ button:disabled { cursor: not-allowed; opacity: 0.45; }
     color: var(--muted);
   }
   .extras { order: 0; }
+
+  .mask-bar { flex-wrap: wrap; overflow: visible; margin: 0; padding: 0; }
+  .mask-list, .mask-add { flex-wrap: wrap; }
 
   /* Every slider is listed; chips are not needed. */
   .chip-row { display: none; }

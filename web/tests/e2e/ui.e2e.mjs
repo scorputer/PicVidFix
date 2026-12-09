@@ -19,6 +19,7 @@ import { readFile } from "node:fs/promises";
 import { dirname, extname, join, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium, devices } from "playwright";
+import { APP_VERSION } from "../../version.js";
 
 const webRoot = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 
@@ -191,9 +192,8 @@ test("phone: pinch zooms in, and double-tap toggles zoom", async () => {
 
 test("phone: when zoomed in, a finger drag pans instead of moving the divider", async () => {
   const { context, page } = await openEditor(PHONE);
-  await page.click("#zoomIn");
-  await page.click("#zoomIn");
-  await page.click("#zoomIn");
+  // Phones hide the +/- buttons; tapping the zoom readout shows 100%.
+  await page.click("#zoomReadout");
   const viewport = await page.locator("#stageShell").boundingBox();
   const before = await page.$eval("#stageShell", (v) => v.scrollLeft);
   // Start well away from the divider (which sits at the photo's center).
@@ -235,19 +235,89 @@ test("phone: sliders and typed values update the photo and the chip dot", async 
   await context.close();
 });
 
-test("phone: gradient handles take priority over the divider", async () => {
-  const { context, page, errors } = await openEditor(PHONE);
-  await page.click("#tab-local");
-  await page.locator('#panel-local .control-row[data-control="gradient_exposure"] .slider').fill("1");
-  // Moving a regional slider switches the gradient on automatically.
-  assert.equal(await page.isChecked("#gradientEnabled"), true);
-  await page.waitForSelector("#gradientCanvas:not([hidden])");
+/** Average brightness of a square of the corrected preview, by fraction. */
+const cornerAndCenter = (page) => page.$eval("#correctedCanvas", (canvas) => {
+  const ctx = canvas.getContext("2d");
+  const mean = (fx, fy) => {
+    const size = 8;
+    const data = ctx.getImageData(Math.round(canvas.width * fx) - size / 2,
+      Math.round(canvas.height * fy) - size / 2, size, size).data;
+    let sum = 0;
+    for (let i = 0; i < data.length; i += 4) sum += data[i] + data[i + 1] + data[i + 2];
+    return sum / (data.length / 4);
+  };
+  return { center: mean(0.5, 0.5), corner: mean(0.05, 0.05) };
+});
 
-  // Default "Full" handle position is (0.5, 0.93) of the photo.
+test("phone: an ellipse mask brightens only its inside, and its handle beats the divider", async () => {
+  const { context, page, errors } = await openEditor(PHONE);
+  await page.click("#tab-masks");
+  assert.equal(await page.isVisible("#maskEmpty"), true);
+  const before = await cornerAndCenter(page);
+
+  await page.click('[data-add-mask="ellipse"]');
+  assert.equal(await page.isVisible("#maskOptions"), true);
+  assert.equal(await page.textContent("#maskList .chip"), "Ellipse 1");
+  await page.waitForSelector("#maskCanvas:not([hidden])");
+
+  await page.locator('#panel-masks .control-row[data-control="exposure"] .slider').fill("1");
+  await page.waitForTimeout(400);
+  const after = await cornerAndCenter(page);
+  assert.ok(after.center > before.center + 20, "center " + before.center + " -> " + after.center);
+  assert.ok(Math.abs(after.corner - before.corner) < 2, "corner should not change");
+
+  // The mask's center handle sits on the divider (photo center): dragging it
+  // must move the mask, not the divider.
   const box = await stageBox(page);
-  const start = [box.x + box.width * 0.5, box.y + box.height * 0.93];
-  await touchGesture(page, dragSteps(start, [box.x + box.width * 0.2, box.y + box.height * 0.6]));
+  await touchGesture(page, dragSteps([box.x + box.width * 0.5, box.y + box.height * 0.5],
+    [box.x + box.width * 0.3, box.y + box.height * 0.4]));
   assert.equal(await splitValue(page), 50, "handle drag must not move the divider");
+
+  // Delete, then undo brings the mask back.
+  await page.click("#maskDelete");
+  assert.equal(await page.locator("#maskList .chip").count(), 0);
+  await page.click("#undoButton");
+  assert.equal(await page.locator("#maskList .chip").count(), 1);
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test("desktop: undo and redo with the buttons and keyboard shortcuts", async () => {
+  const { context, page, errors } = await openEditor(DESKTOP);
+  const exposure = page.locator('#panel-light .control-row[data-control="exposure"]');
+  const shown = () => exposure.locator(".value-display").textContent();
+  assert.equal(await page.isDisabled("#undoButton"), true);
+
+  await exposure.locator(".slider").fill("1");
+  await exposure.locator(".slider").fill("2");
+  assert.equal(await shown(), "+2.00 EV");
+  assert.equal(await page.isEnabled("#undoButton"), true);
+
+  await page.click("#undoButton");
+  assert.equal(await shown(), "+1.00 EV");
+  await page.click("#redoButton");
+  assert.equal(await shown(), "+2.00 EV");
+
+  // Keyboard shortcuts work when focus is not in a text box.
+  await page.locator("body").click({ position: { x: 5, y: 5 } });
+  await page.keyboard.press("Control+z");
+  await page.keyboard.press("Control+z");
+  assert.equal(await shown(), "0.00 EV");
+  assert.equal(await page.isDisabled("#undoButton"), true);
+  await page.keyboard.press("Control+y");
+  assert.equal(await shown(), "+1.00 EV");
+
+  // A box in the Inspect tab can become a mask.
+  await page.click("#tab-inspect");
+  await page.click("#regionSelect");
+  const box = await stageBox(page);
+  await page.mouse.move(box.x + box.width * 0.2, box.y + box.height * 0.2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.6, { steps: 5 });
+  await page.mouse.up();
+  await page.click("#regionToMask");
+  assert.equal(await page.isVisible("#panel-masks"), true);
+  assert.equal(await page.textContent("#maskList .chip"), "Rectangle 1");
   assert.deepEqual(errors, []);
   await context.close();
 });
@@ -312,8 +382,11 @@ test("desktop: before/after buttons and Ctrl + wheel zoom", async () => {
 
 test("desktop: menu opens, closes with Escape, and export saves a PNG", async () => {
   const { context, page, errors } = await openEditor(DESKTOP);
+  // The header and menu show the version from version.js.
+  assert.equal(await page.textContent("#appVersion"), "Web " + APP_VERSION);
   await page.click("#menuButton");
   assert.equal(await page.isVisible("#appMenu"), true);
+  assert.equal(await page.textContent("#menuVersion"), "PicVidFix Web " + APP_VERSION);
   await page.keyboard.press("Escape");
   assert.equal(await page.isVisible("#appMenu"), false);
 

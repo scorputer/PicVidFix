@@ -24,7 +24,8 @@ import {
   trackFill,
   isModified,
   formatControlValue,
-  parseNumericInput
+  parseNumericInput,
+  displayScale
 } from "./control-values.js";
 
 /**
@@ -39,7 +40,10 @@ export const ICONS = Object.freeze({
   crop: '<path d="M6 2v14a2 2 0 0 0 2 2h14M2 6h14a2 2 0 0 1 2 2v14"/>',
   gradient: '<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M3 15h18M3 9h18" stroke-dasharray="2 3"/>',
   target: '<circle cx="12" cy="12" r="8"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/>',
-  reset: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>'
+  reset: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>',
+  mask: '<rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="12" cy="12" r="5" stroke-dasharray="3 2"/>',
+  undo: '<path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/>',
+  redo: '<path d="M15 14l5-5-5-5"/><path d="M20 9H9a5 5 0 0 0 0 10h3"/>'
 });
 
 /**
@@ -189,8 +193,29 @@ export function createControlPanel({ tabBar, adapter, onPanelChange }) {
 
   showPanel(currentPanel, { silent: true });
   syncAll();
+  /**
+   * Show or hide one slider (and its chip), for example "mask:feather",
+   * which does not apply to linear masks. If the hidden row was the one
+   * selected on phones, the first visible row is selected instead.
+   */
+  function setControlVisible(key, visible) {
+    const row = rows.get(key);
+    if (!row) return;
+    row.element.hidden = !visible;
+    for (const [panelId, { chips }] of panels) {
+      const chip = chips.get(key);
+      if (!chip) continue;
+      chip.hidden = !visible;
+      if (!visible && chip.getAttribute("aria-pressed") === "true") {
+        const first = [...chips.entries()].find(([, button]) => !button.hidden);
+        if (first) selectRow(panelId, first[0]);
+      }
+    }
+  }
+
   return {
     syncAll,
+    setControlVisible,
     showPanel: (panelId) => showPanel(panelId),
     activePanel: () => currentPanel
   };
@@ -211,6 +236,8 @@ export function createControlPanel({ tabBar, adapter, onPanelChange }) {
  */
 function buildRow(control, adapter) {
   const { source, id, format } = control;
+  // Display multiplier: 100 shows a 0..1 value such as Feather as 0..100%.
+  const scale = displayScale(format);
   const spec = adapter.spec(source, id);
   const inputId = "value-" + source + "-" + id;
 
@@ -276,7 +303,7 @@ function buildRow(control, adapter) {
     display.textContent = text;
     range.setAttribute("aria-valuetext", text);
     if (document.activeElement !== number) {
-      number.value = String(Number(value.toFixed(Math.max(format.decimals, 3))));
+      number.value = String(Number((value * scale).toFixed(Math.max(format.decimals, 3))));
     }
     number.classList.remove("invalid");
     const changed = isModified(value, defaultValue);
@@ -299,7 +326,8 @@ function buildRow(control, adapter) {
   number.addEventListener("input", () => {
     // Half-typed values such as "-" are allowed while typing; they are
     // marked invalid and only applied once they form a valid number.
-    const value = parseNumericInput(number.value, spec.min, spec.max);
+    const typed = parseNumericInput(number.value, spec.min * scale, spec.max * scale);
+    const value = typed === null ? null : typed / scale;
     number.classList.toggle("invalid", value === null);
     if (value !== null) commit(value);
   });
@@ -310,9 +338,15 @@ function buildRow(control, adapter) {
     if (event.key === "Escape") { sync(); number.blur(); }
   });
 
-  reset.addEventListener("click", () => commit(adapter.defaultValue(source, id)));
+  // Resets announce a "change" event, like a finished slider drag, so the
+  // app records the edit for undo (it listens for "change" events).
+  const resetToDefault = () => {
+    commit(adapter.defaultValue(source, id));
+    range.dispatchEvent(new Event("change", { bubbles: true }));
+  };
+  reset.addEventListener("click", resetToDefault);
   // Double-clicking a slider is a common editor shortcut for "reset".
-  range.addEventListener("dblclick", () => commit(adapter.defaultValue(source, id)));
+  range.addEventListener("dblclick", resetToDefault);
 
   return row;
 }

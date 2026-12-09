@@ -134,3 +134,14 @@ test("preview and full-resolution export share the same processing function", ()
   const second = correctImage(source, 4, 5, { contrast: 1.1 }, spatial);
   assert.deepEqual(Array.from(first.after), Array.from(second.after));
 });
+
+test("masks run last in the shared pipeline, after global corrections", async () => {
+  const { createMask } = await import("../mask-engine.js");
+  const source = image(10, 10, [60, 60, 60, 255]);
+  const mask = { ...createMask("rectangle", "m1"), width: 0.4, height: 0.4, feather: 0, exposure: 1 };
+  const { after } = correctImage(source, 10, 10, {}, {}, [mask]);
+  assert.ok(after[(5 * 10 + 5) * 4] > 60, "inside the mask is brighter");
+  assert.equal(after[0], 60, "outside the mask is unchanged");
+  // Without masks the result is identical to before masks existed.
+  assert.deepEqual(Array.from(correctImage(source, 10, 10).after), Array.from(source));
+});

@@ -97,3 +97,13 @@ test("hex colors convert between preset format and color-picker format", () => {
   assert.equal(fromColorInputValue("#ff8800"), "FF8800");
   assert.equal(fromColorInputValue("12345"), null);
 });
+
+test("a display scale shows 0..1 values as percentages", async () => {
+  const { displayScale } = await import("../control-values.js");
+  const percent = { decimals: 0, signed: false, suffix: "%", scale: 100 };
+  assert.equal(formatControlValue(0.35, percent), "35%");
+  assert.equal(formatControlValue(1, percent), "100%");
+  assert.equal(displayScale(percent), 100);
+  assert.equal(displayScale({}), 1);
+  assert.equal(displayScale({ scale: -5 }), 1, "nonsense scales are ignored");
+});

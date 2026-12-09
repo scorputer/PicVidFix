@@ -321,7 +321,6 @@ from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 from typing import Callable
 
-import cv2
 from PIL import Image, ImageTk
 
 
@@ -581,8 +580,10 @@ def export_video(
             levels = precomputed_levels
             if levels is None:
                 stage("Analyzing subject lighting")
+                # Use this export's own cancel flag (the name used here
+                # previously did not exist, so this path always crashed).
                 levels = analyze_video_levels(
-                    source, auto.roi, cancel_event, report
+                    source, auto.roi, stop_event, report
                 )
             exposure_curve = calculate_exposure_curve(levels, fps, auto)
 

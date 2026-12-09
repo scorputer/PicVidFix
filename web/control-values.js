@@ -61,7 +61,8 @@ export function isModified(value, defaultValue) {
  * Format a number for display beside a slider.
  *
  * @param {number} value
- * @param {{decimals?: number, signed?: boolean, suffix?: string}} format
+ * @param {{decimals?: number, signed?: boolean, suffix?: string, scale?: number}} format
+ *        `scale` multiplies the value for display (100 shows 0.35 as "35%").
  * @returns {string} For example "+0.35 EV", "1.20×", "-2.5°" or "0".
  *
  * Notes:
@@ -74,16 +75,27 @@ export function isModified(value, defaultValue) {
 export function formatControlValue(value, format = {}) {
   if (!Number.isFinite(value)) return "—";
   const decimals = Number.isInteger(format.decimals) ? format.decimals : 2;
-  let text = Math.abs(value).toFixed(decimals);
+  const scaled = value * displayScale(format);
+  let text = Math.abs(scaled).toFixed(decimals);
   // Values that round to zero (such as -0.001 with 2 decimals) display as 0.
   const roundsToZero = Number(text) === 0;
-  if (!roundsToZero && value < 0) text = "−" + text;
-  else if (!roundsToZero && value > 0 && format.signed) text = "+" + text;
+  if (!roundsToZero && scaled < 0) text = "−" + text;
+  else if (!roundsToZero && scaled > 0 && format.signed) text = "+" + text;
 
   const suffix = format.suffix || "";
   if (!suffix) return text;
   const attached = suffix === "°" || suffix === "×" || suffix === "%";
   return attached ? text + suffix : text + " " + suffix;
+}
+
+/**
+ * The display multiplier of a format: 1 unless format.scale is a positive
+ * number. Typed values are divided by it before being stored.
+ * @param {{scale?: number}} [format]
+ * @returns {number}
+ */
+export function displayScale(format = {}) {
+  return Number.isFinite(format.scale) && format.scale > 0 ? format.scale : 1;
 }
 
 /**
