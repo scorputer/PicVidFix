@@ -22,7 +22,7 @@
  * number people see always matches the code they are running.
  */
 
-export const APP_VERSION = "0.4.1";
+export const APP_VERSION = "0.5.0";
 
 /** Matches MAJOR.MINOR.PATCH with no leading zeros, e.g. "0.4.1". */
 const SEMVER = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;

@@ -6,7 +6,7 @@
  *   - drag to pan a zoomed-in photo
  *   - pinch with two fingers to zoom
  *   - double-tap or double-click to zoom in and back out
- *   - drag gradient handles, draw an analysis box, or sample a white patch
+ *   - drag mask handles, draw an analysis box, or sample a white patch
  *
  * Deciding WHICH of those a drag should start is the tricky part, so that
  * decision lives here in chooseDragAction(), where it can be unit tested
@@ -19,7 +19,7 @@
 /** How close (in CSS pixels) a finger must be to the divider to grab it. */
 export const SPLIT_GRAB_DISTANCE = 28;
 
-/** How close (in CSS pixels) a finger must be to a gradient handle. */
+/** How close (in CSS pixels) a finger must be to a mask handle. */
 export const HANDLE_GRAB_DISTANCE = 32;
 
 /** The actions a drag on the photo can perform. */
@@ -28,7 +28,7 @@ export const DRAG_ACTIONS = Object.freeze({
   PINCH: "pinch",
   PAN: "pan",
   SPLIT: "split",
-  GRADIENT: "gradient",
+  MASK: "mask",
   REGION: "region",
   PATCH: "patch"
 });
@@ -47,7 +47,7 @@ export const COMPARE_MODES = Object.freeze({
  *  1. Two or more fingers always mean pinch-zoom.
  *  2. Holding Space or pressing the middle mouse button forces panning.
  *  3. An active tool (white-balance patch or analysis box) gets the drag.
- *  4. Grabbing a gradient handle moves that handle.
+ *  4. Grabbing a mask handle moves that handle.
  *  5. Grabbing near the divider moves the divider.
  *  6. If the photo is zoomed in beyond the screen, the drag pans.
  *  7. Otherwise, in split view, dragging anywhere moves the divider. This
@@ -57,7 +57,7 @@ export const COMPARE_MODES = Object.freeze({
  * @param {number}  options.pointerCount     Fingers or pointers currently down.
  * @param {boolean} [options.forcePan]       Space held or middle button used.
  * @param {string|null} [options.tool]       "patch", "region" or null.
- * @param {boolean} [options.onGradientHandle] Pointer is on a gradient handle.
+ * @param {boolean} [options.onMaskHandle] Pointer is on a mask handle.
  * @param {string}  [options.compareMode]    One of COMPARE_MODES.
  * @param {boolean} [options.nearSplit]      Pointer is near the divider.
  * @param {boolean} [options.canPan]         The zoomed photo overflows the view.
@@ -67,7 +67,7 @@ export function chooseDragAction({
   pointerCount,
   forcePan = false,
   tool = null,
-  onGradientHandle = false,
+  onMaskHandle = false,
   compareMode = COMPARE_MODES.SPLIT,
   nearSplit = false,
   canPan = false
@@ -77,7 +77,7 @@ export function chooseDragAction({
   if (forcePan) return canPan ? DRAG_ACTIONS.PAN : DRAG_ACTIONS.NONE;
   if (tool === "patch") return DRAG_ACTIONS.PATCH;
   if (tool === "region") return DRAG_ACTIONS.REGION;
-  if (onGradientHandle) return DRAG_ACTIONS.GRADIENT;
+  if (onMaskHandle) return DRAG_ACTIONS.MASK;
   const splitView = compareMode === COMPARE_MODES.SPLIT;
   if (splitView && nearSplit) return DRAG_ACTIONS.SPLIT;
   if (canPan) return DRAG_ACTIONS.PAN;

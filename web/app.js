@@ -7,6 +7,7 @@
  *   3. handles touch, mouse and pen gestures on the photo
  *   4. sends preview and export jobs to a background Web Worker
  *   5. loads photos and presets, and saves PNGs and presets
+ *   6. manages masks (local adjustments) and undo/redo history
  *
  * Privacy: photos are read with createImageBitmap() and processed in this
  * browser. There are no uploads, analytics or third-party scripts.
@@ -59,8 +60,23 @@ import { fromColorInputValue, toColorInputValue } from "./control-values.js";
 import { createControlPanel } from "./controls-ui.js";
 import { APP_VERSION, versionLabel } from "./version.js";
 import {
+  MASK_CONTROLS,
+  MASK_CONTROL_DEFAULTS,
+  MAX_MASKS,
+  SHAPE_LABELS,
+  createMask,
+  isMaskNeutral,
+  maskFromLegacyGradient,
+  maskHandles,
+  maskWeightMap,
+  moveMaskHandle,
+  validatedMasks
+} from "./mask-engine.js";
+import { History } from "./history.js";
+import {
   canvasPixelRatio,
-  drawGradientGuide,
+  drawMaskGuide,
+  drawMaskTint,
   drawPatchRect,
   drawRegionBox
 } from "./overlays.js";
@@ -82,7 +98,7 @@ const el = {
   original: $("originalCanvas"),
   corrected: $("correctedCanvas"),
   selection: $("selectionCanvas"),
-  gradientOverlay: $("gradientCanvas"),
+  maskOverlay: $("maskCanvas"),
   regionOverlay: $("regionCanvas"),
   splitLine: $("splitLine"),
   splitHandle: $("splitHandle"),
@@ -108,12 +124,22 @@ const el = {
   filename: $("filename"),
   dimensions: $("dimensions"),
   status: $("status"),
-  toast: $("toast")
+  toast: $("toast"),
+  undo: $("undoButton"),
+  redo: $("redoButton"),
+  masksPanel: $("panel-masks"),
+  maskList: $("maskList"),
+  maskEmpty: $("maskEmpty"),
+  maskOptions: $("maskOptions"),
+  maskEnabled: $("maskEnabled"),
+  maskInvert: $("maskInvert"),
+  maskOverlayToggle: $("maskOverlay"),
+  regionToMask: $("regionToMask")
 };
 
 /** Every canvas that must match the preview image's pixel size. */
 const PREVIEW_CANVASES = [
-  el.original, el.corrected, el.selection, el.gradientOverlay, el.regionOverlay
+  el.original, el.corrected, el.selection, el.maskOverlay, el.regionOverlay
 ];
 
 /** Largest preview size used at "Fit" zoom, for speed. Export is full size. */
@@ -134,7 +160,8 @@ const ZOOM_STEP = 1.35;
 const state = {
   // Edit settings. These are what presets save and exports apply.
   settings: { ...DEFAULTS },       // color adjustments (color-engine.js)
-  spatial: { ...SPATIAL_DEFAULTS },// geometry and gradient (spatial-engine.js)
+  spatial: { ...SPATIAL_DEFAULTS },// geometry (spatial-engine.js)
+  masks: [],                       // local adjustments (mask-engine.js)
 
   // The open photo.
   bitmap: null,                    // full-resolution ImageBitmap
@@ -161,7 +188,9 @@ const state = {
   zoomScale: null,                 // null = Fit, else CSS px per image px
   spaceHeld: false,                // Space + drag pans on desktop
   tool: null,                      // null, "patch" or "region"
-  showGradientHandles: true,
+  selectedMaskId: null,            // the mask the Masks tab edits
+  showMaskOverlay: false,          // tint the selected mask's area
+  maskCounter: 0,                  // for unique mask ids: m1, m2, ...
   regionBox: null                  // analysis box in full-res pixels
 };
 
@@ -215,23 +244,35 @@ function safeBaseName(name, fallback) {
 /* Adjustment panel                                                       */
 /* ====================================================================== */
 
-/** Connects controls-ui.js to our settings objects. */
+/**
+ * Connects controls-ui.js to our settings. A control's "source" says which
+ * settings it edits: "color", "spatial", or "mask" (the selected mask).
+ */
 const controlAdapter = {
-  get: (source, id) => settingsFor(source)[id],
+  get(source, id) {
+    if (source === "mask") return selectedMask()?.[id] ?? MASK_CONTROL_DEFAULTS[id];
+    return settingsFor(source)[id];
+  },
   set(source, id, value) {
-    settingsFor(source)[id] = value;
-    // Moving a regional slider is pointless while the gradient is off, so
-    // switch it on automatically and say so.
-    if (source === "spatial" && id.startsWith("gradient_") && !state.spatial.gradient_enabled) {
-      state.spatial.gradient_enabled = true;
-      syncOptionControls();
-      toast("Regional gradient switched on.");
+    if (source === "mask") {
+      const mask = selectedMask();
+      if (!mask) return;
+      mask[id] = value;
+      renderMaskList();
+      drawOverlays();
+    } else {
+      settingsFor(source)[id] = value;
     }
     schedulePreview();
   },
-  defaultValue: (source, id) => (source === "color" ? DEFAULTS : SPATIAL_DEFAULTS)[id],
-  spec: (source, id) => (source === "color" ? CONTROLS : SPATIAL_CONTROLS)
-    .find((control) => control.id === id)
+  defaultValue(source, id) {
+    if (source === "mask") return MASK_CONTROL_DEFAULTS[id];
+    return (source === "color" ? DEFAULTS : SPATIAL_DEFAULTS)[id];
+  },
+  spec(source, id) {
+    const list = { color: CONTROLS, spatial: SPATIAL_CONTROLS, mask: MASK_CONTROLS }[source];
+    return list.find((control) => control.id === id);
+  }
 };
 
 function settingsFor(source) {
@@ -255,12 +296,7 @@ function syncOptionControls() {
   el.remapColor.value = toColorInputValue(state.settings.remap_hex, "#ff8800");
   $("flipHorizontal").checked = state.spatial.flip_horizontal;
   $("flipVertical").checked = state.spatial.flip_vertical;
-  $("gradientEnabled").checked = state.spatial.gradient_enabled;
-  $("showGradientHandles").checked = state.showGradientHandles;
-  for (const button of document.querySelectorAll("[data-gradient-type]")) {
-    button.setAttribute("aria-checked",
-      String(button.dataset.gradientType === state.spatial.gradient_type));
-  }
+  renderMaskList();
   drawOverlays();
 }
 
@@ -274,15 +310,159 @@ function resetKeys(target, defaults, keys) {
   for (const key of keys) target[key] = defaults[key];
   syncAllControls();
   schedulePreview();
+  commitHistory();
 }
 
 function resetAll() {
   state.settings = { ...DEFAULTS };
   state.spatial = { ...SPATIAL_DEFAULTS };
+  state.masks = [];
+  state.selectedMaskId = null;
   el.calibrationColor.value = "#ffffff";
   syncAllControls();
   schedulePreview();
-  toast("All adjustments reset. Your original photo is untouched.");
+  commitHistory();
+  toast("All adjustments reset. Undo brings them back.");
+}
+
+/* ====================================================================== */
+/* Masks (local adjustments)                                              */
+/* ====================================================================== */
+
+/** The mask being edited in the Masks tab, or undefined. */
+function selectedMask() {
+  return state.masks.find((mask) => mask.id === state.selectedMaskId);
+}
+
+/** A display name such as "Ellipse 2" (numbered by position in the list). */
+function maskName(mask) {
+  return SHAPE_LABELS[mask.shape] + " " + (state.masks.indexOf(mask) + 1);
+}
+
+/** A fresh id that no current mask uses. */
+function newMaskId() {
+  let id;
+  do { id = "m" + (++state.maskCounter); } while (state.masks.some((mask) => mask.id === id));
+  return id;
+}
+
+/** Add a mask and select it. `template` lets callers pre-set its shape. */
+function addMask(shape, template = {}) {
+  if (state.masks.length >= MAX_MASKS) {
+    toast("You can use up to " + MAX_MASKS + " masks.", true);
+    return;
+  }
+  const mask = { ...createMask(shape, newMaskId()), ...template };
+  state.masks.push(mask);
+  state.selectedMaskId = mask.id;
+  syncMaskControls();
+  schedulePreview();
+  commitHistory();
+}
+
+function deleteSelectedMask() {
+  const index = state.masks.findIndex((mask) => mask.id === state.selectedMaskId);
+  if (index < 0) return;
+  state.masks.splice(index, 1);
+  // Select a neighbor so it is easy to keep working.
+  state.selectedMaskId = state.masks[Math.min(index, state.masks.length - 1)]?.id ?? null;
+  syncMaskControls();
+  schedulePreview();
+  commitHistory();
+  toast("Mask deleted. Undo brings it back.");
+}
+
+function duplicateSelectedMask() {
+  const mask = selectedMask();
+  if (!mask) return;
+  // Offset the copy slightly so it is visibly separate.
+  const shift = (value) => Math.min(1, value + 0.05);
+  addMask(mask.shape, {
+    ...mask, id: undefined, x: shift(mask.x), y: shift(mask.y),
+    x1: shift(mask.x1), y1: shift(mask.y1), x2: shift(mask.x2), y2: shift(mask.y2)
+  });
+}
+
+/** Refresh the mask list chips and the selected mask's options. */
+function renderMaskList() {
+  el.maskList.replaceChildren(...state.masks.map((mask) => {
+    const chip = document.createElement("button");
+    chip.type = "button";
+    chip.className = "chip";
+    chip.textContent = maskName(mask);
+    chip.setAttribute("aria-pressed", String(mask.id === state.selectedMaskId));
+    chip.classList.toggle("is-off", !mask.enabled);
+    chip.classList.toggle("is-modified", !isMaskNeutral({ ...mask, enabled: true }));
+    chip.title = mask.enabled ? "Edit " + maskName(mask) : maskName(mask) + " (switched off)";
+    chip.addEventListener("click", () => {
+      state.selectedMaskId = mask.id;
+      syncMaskControls();
+    });
+    return chip;
+  }));
+
+  const mask = selectedMask();
+  el.masksPanel.dataset.empty = String(!mask);
+  el.maskEmpty.hidden = Boolean(mask);
+  el.maskOptions.hidden = !mask;
+  if (mask) {
+    el.maskEnabled.checked = mask.enabled;
+    el.maskInvert.checked = mask.invert;
+  }
+  el.maskOverlayToggle.checked = state.showMaskOverlay;
+  // Linear masks fade between their two handles, so Feather does not apply.
+  panel.setControlVisible("mask:feather", mask?.shape !== "linear");
+}
+
+/** Refresh everything that shows the selected mask. */
+function syncMaskControls() {
+  renderMaskList();
+  panel.syncAll();
+  drawOverlays();
+}
+
+/* ====================================================================== */
+/* Undo / redo                                                            */
+/* ====================================================================== */
+
+/** Everything undo can restore, as a string (see history.js). */
+function editSnapshot() {
+  return JSON.stringify({ settings: state.settings, spatial: state.spatial, masks: state.masks });
+}
+
+const editHistory = new History(editSnapshot());
+
+/** Record a finished edit. Safe to call often: unchanged states are ignored. */
+function commitHistory() {
+  editHistory.commit(editSnapshot());
+  updateHistoryButtons();
+}
+
+function updateHistoryButtons() {
+  el.undo.disabled = !editHistory.canUndo;
+  el.redo.disabled = !editHistory.canRedo;
+}
+
+/** Put the editor back into a saved snapshot. */
+function restoreSnapshot(snapshot) {
+  const saved = JSON.parse(snapshot);
+  state.settings = saved.settings;
+  state.spatial = saved.spatial;
+  state.masks = saved.masks;
+  if (!selectedMask()) state.selectedMaskId = state.masks.at(-1)?.id ?? null;
+  syncAllControls();
+  schedulePreview();
+  updateHistoryButtons();
+}
+
+function undo() {
+  const snapshot = editHistory.undo();
+  if (snapshot) restoreSnapshot(snapshot);
+}
+
+function redo() {
+  const snapshot = editHistory.redo();
+  if (snapshot) restoreSnapshot(snapshot);
 }
 
 /* ====================================================================== */
@@ -463,28 +643,32 @@ function updatePixelHud() {
 /* On-photo overlays and tools                                            */
 /* ====================================================================== */
 
-/** Gradient handles are shown only in the Local tab, to avoid clutter. */
-function gradientHandlesVisible() {
-  return Boolean(state.sourcePreview && state.spatial.gradient_enabled
-    && state.showGradientHandles && !state.tool
-    && panel.activePanel() === "local");
+/** Mask outlines and handles appear only in the Masks tab, to avoid clutter. */
+function maskGuidesVisible() {
+  return Boolean(state.sourcePreview && state.masks.length && !state.tool
+    && panel.activePanel() === "masks");
 }
 
 /** Redraw every overlay canvas (cheap; called after most changes). */
 function drawOverlays() {
   if (!state.sourcePreview) return;
 
-  const gradient = el.gradientOverlay;
-  gradient.hidden = !gradientHandlesVisible();
-  if (!gradient.hidden) {
-    drawGradientGuide(gradient.getContext("2d"), {
-      width: gradient.width,
-      height: gradient.height,
-      ratio: canvasPixelRatio(gradient),
-      type: state.spatial.gradient_type,
-      full: { x: state.spatial.gradient_full_x, y: state.spatial.gradient_full_y },
-      zero: { x: state.spatial.gradient_zero_x, y: state.spatial.gradient_zero_y }
-    });
+  const overlay = el.maskOverlay;
+  overlay.hidden = !maskGuidesVisible();
+  if (!overlay.hidden) {
+    const ctx = overlay.getContext("2d");
+    const { width, height } = overlay;
+    ctx.clearRect(0, 0, width, height);
+    const selected = selectedMask();
+    if (selected && state.showMaskOverlay) {
+      drawMaskTint(ctx, maskWeightMap({ ...selected, enabled: true }, width, height), width, height);
+    }
+    const ratio = canvasPixelRatio(overlay);
+    // Other masks first (faint), the selected one last (on top, with handles).
+    for (const mask of state.masks) {
+      if (mask !== selected) drawMaskGuide(ctx, { width, height, ratio, mask, selected: false });
+    }
+    if (selected) drawMaskGuide(ctx, { width, height, ratio, mask: selected, selected: true });
   }
 
   const region = el.regionOverlay;
@@ -502,17 +686,22 @@ function drawOverlays() {
   }
 }
 
-/** Which gradient handle (if any) is under a screen position. */
-function gradientHandleAt(clientX, clientY) {
-  if (!gradientHandlesVisible()) return null;
+/** Which handle of the selected mask (if any) is under a screen position. */
+function maskHandleAt(clientX, clientY) {
+  const mask = selectedMask();
+  if (!mask || !maskGuidesVisible()) return null;
   const rect = el.stage.getBoundingClientRect();
-  const distanceTo = (prefix) => Math.hypot(
-    clientX - (rect.left + state.spatial[prefix + "_x"] * rect.width),
-    clientY - (rect.top + state.spatial[prefix + "_y"] * rect.height));
-  const full = distanceTo("gradient_full");
-  const zero = distanceTo("gradient_zero");
-  if (Math.min(full, zero) > HANDLE_GRAB_DISTANCE) return null;
-  return full <= zero ? "full" : "zero";
+  let best = null;
+  let bestDistance = HANDLE_GRAB_DISTANCE;
+  for (const handle of maskHandles(mask)) {
+    const d = Math.hypot(clientX - (rect.left + handle.x * rect.width),
+      clientY - (rect.top + handle.y * rect.height));
+    if (d <= bestDistance) {
+      best = handle.id;
+      bestDistance = d;
+    }
+  }
+  return best;
 }
 
 /** Is a screen X position close enough to grab the divider? */
@@ -566,6 +755,7 @@ function setTool(tool) {
 function updateRegionUI() {
   el.regionClear.disabled = !state.regionBox;
   el.regionExport.disabled = !state.regionBox;
+  el.regionToMask.disabled = !state.regionBox;
   el.regionReadout.textContent = state.regionBox ? formatRectangle(state.regionBox) : "None";
   el.regionCorners.textContent = state.regionBox ? formatRectangleCorners(state.regionBox) : "—";
   drawOverlays();
@@ -585,6 +775,7 @@ function applyNeutralPatch(rect) {
     }
     panel.syncAll();
     schedulePreview();
+    commitHistory();
     toast(limited ? "White balance set. One channel was limited to 8× gain."
       : "White balance set from the selected area.");
   } catch (error) {
@@ -633,12 +824,12 @@ function onPointerDown(event) {
     gesture.down = pointerPoint(event);
   }
 
-  const handle = gradientHandleAt(event.clientX, event.clientY);
+  const handle = maskHandleAt(event.clientX, event.clientY);
   const action = chooseDragAction({
     pointerCount: gesture.pointers.size,
     forcePan: state.spaceHeld || event.button === 1,
     tool: state.tool,
-    onGradientHandle: handle !== null,
+    onMaskHandle: handle !== null,
     compareMode: state.compareMode,
     nearSplit: isNearSplit(event.clientX),
     canPan: canPan()
@@ -673,7 +864,7 @@ function startAction(action, event, handle) {
         setSplit(splitPercentFromPointer(event.clientX, el.stage.getBoundingClientRect()));
       }
       break;
-    case DRAG_ACTIONS.GRADIENT:
+    case DRAG_ACTIONS.MASK:
       gesture.data = { handle };
       break;
     case DRAG_ACTIONS.REGION: {
@@ -724,10 +915,11 @@ function onPointerMove(event) {
     case DRAG_ACTIONS.SPLIT:
       setSplit(splitPercentFromPointer(event.clientX, el.stage.getBoundingClientRect()));
       break;
-    case DRAG_ACTIONS.GRADIENT: {
+    case DRAG_ACTIONS.MASK: {
+      const mask = selectedMask();
+      if (!mask) break;
       const f = stageFraction(event);
-      state.spatial["gradient_" + gesture.data.handle + "_x"] = f.x;
-      state.spatial["gradient_" + gesture.data.handle + "_y"] = f.y;
+      Object.assign(mask, moveMaskHandle(mask, gesture.data.handle, f.x, f.y));
       drawOverlays();
       schedulePreview();
       break;
@@ -775,11 +967,14 @@ function onPointerUp(event) {
     const { start, end } = gesture.data;
     setTool(null);
     if (end) applyNeutralPatch([...start, ...end]);
+  } else if (action === DRAG_ACTIONS.MASK) {
+    commitHistory();
   }
 
   // Tap and double-tap (zoom) only apply when no tool is in use.
   const up = pointerPoint(event);
-  const wasTool = action === DRAG_ACTIONS.REGION || action === DRAG_ACTIONS.PATCH;
+  const wasTool = action === DRAG_ACTIONS.REGION || action === DRAG_ACTIONS.PATCH
+    || action === DRAG_ACTIONS.MASK;
   if (!wasTool && gesture.down && isTap(gesture.down, up)) {
     if (isDoubleTap(gesture.lastTap, up)) {
       gesture.lastTap = null;
@@ -820,7 +1015,7 @@ function endAction() {
 function updateHoverCursor(event) {
   if (state.tool) return;
   let cursor = "";
-  if (gradientHandleAt(event.clientX, event.clientY)) cursor = "grab";
+  if (maskHandleAt(event.clientX, event.clientY)) cursor = "grab";
   else if (state.compareMode === COMPARE_MODES.SPLIT && isNearSplit(event.clientX)) cursor = "ew-resize";
   else if (canPan()) cursor = "grab";
   el.viewport.style.cursor = cursor;
@@ -934,9 +1129,11 @@ function dispatchPreview() {
   if (!state.sourcePreview || !state.previewWanted || state.previewInFlight) return;
   let settings;
   let spatial;
+  let masks;
   try {
     settings = validatedSettings(state.settings);
     spatial = validatedSpatial(state.spatial);
+    masks = validatedMasks(state.masks);
   } catch (error) {
     status(error.message, true);
     return;
@@ -949,7 +1146,7 @@ function dispatchPreview() {
   const copy = new Uint8ClampedArray(state.sourcePreview);
   state.previewWorker.postMessage({
     id, width: state.previewWidth, height: state.previewHeight,
-    buffer: copy.buffer, settings, spatial, mode: "preview"
+    buffer: copy.buffer, settings, spatial, masks, mode: "preview"
   }, [copy.buffer]);
 }
 
@@ -1102,9 +1299,10 @@ function savePreset() {
   try {
     const payload = {
       schema: "picvidfix-web-preset",
-      version: 1,
+      version: 2, // version 2 added masks
       settings: validatedSettings(state.settings),
-      spatial: validatedSpatial(state.spatial)
+      spatial: validatedSpatial(state.spatial),
+      masks: validatedMasks(state.masks)
     };
     downloadBlob(new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" }),
       "picvidfix-preset.json");
@@ -1144,11 +1342,26 @@ async function loadPreset(file) {
     // Validate both parts before changing anything, so a bad file cannot
     // leave the editor half-updated.
     const spatial = validatedSpatial(raw.spatial ?? SPATIAL_DEFAULTS);
+    let masks = validatedMasks(Array.isArray(raw.masks) ? raw.masks : []);
+    // Older presets (version 1) used a single "regional gradient". Turn an
+    // active one into an equivalent mask so it keeps working.
+    let migrated = false;
+    if (spatial.gradient_enabled) {
+      const used = new Set(masks.map((mask) => mask.id));
+      let id = "m1";
+      for (let n = 2; used.has(id); n++) id = "m" + n;
+      if (masks.length < MAX_MASKS) masks = [...masks, maskFromLegacyGradient(spatial, id)];
+      spatial.gradient_enabled = false;
+      migrated = true;
+    }
     state.settings = validatedSettings(converted);
     state.spatial = spatial;
+    state.masks = masks;
+    state.selectedMaskId = masks.at(-1)?.id ?? null;
     syncAllControls();
     schedulePreview();
-    toast("Preset loaded.");
+    commitHistory();
+    toast(migrated ? "Preset loaded. Its gradient is now a mask (Masks tab)." : "Preset loaded.");
   } catch (error) {
     status("Could not load the preset: " + error.message, true);
   }
@@ -1166,9 +1379,11 @@ async function exportPNG() {
   if (!state.bitmap || state.busyExporting) return;
   let settings;
   let spatial;
+  let masks;
   try {
     settings = validatedSettings(state.settings);
     spatial = validatedSpatial(state.spatial);
+    masks = validatedMasks(state.masks);
   } catch (error) {
     status("Cannot export: " + error.message, true);
     return;
@@ -1221,7 +1436,7 @@ async function exportPNG() {
     };
     status("Applying adjustments at full resolution…");
     worker.postMessage({
-      id: 1, width, height, buffer: imageData.data.buffer, settings, spatial, mode: "export"
+      id: 1, width, height, buffer: imageData.data.buffer, settings, spatial, masks, mode: "export"
     }, [imageData.data.buffer]);
   } catch (error) {
     status("Export failed: " + error.message, true);
@@ -1337,36 +1552,50 @@ function installEvents() {
     "rotation", "perspective_vertical", "perspective_horizontal", "flip_horizontal", "flip_vertical"
   ]));
 
-  // Local tab: regional gradient.
-  $("gradientEnabled").addEventListener("change", (event) => {
-    state.spatial.gradient_enabled = event.target.checked;
-    drawOverlays();
-    schedulePreview();
-  });
-  for (const button of document.querySelectorAll("[data-gradient-type]")) {
-    button.addEventListener("click", () => {
-      state.spatial.gradient_type = button.dataset.gradientType;
-      syncOptionControls();
-      schedulePreview();
-    });
+  // Masks tab.
+  for (const button of document.querySelectorAll("[data-add-mask]")) {
+    button.addEventListener("click", () => addMask(button.dataset.addMask));
   }
-  $("showGradientHandles").addEventListener("change", (event) => {
-    state.showGradientHandles = event.target.checked;
-    drawOverlays();
+  el.maskEnabled.addEventListener("change", () => {
+    const mask = selectedMask();
+    if (!mask) return;
+    mask.enabled = el.maskEnabled.checked;
+    renderMaskList();
+    schedulePreview();
   });
-  $("swapGradient").addEventListener("click", () => {
-    for (const axis of ["x", "y"]) {
-      const full = state.spatial["gradient_full_" + axis];
-      state.spatial["gradient_full_" + axis] = state.spatial["gradient_zero_" + axis];
-      state.spatial["gradient_zero_" + axis] = full;
-    }
+  el.maskInvert.addEventListener("change", () => {
+    const mask = selectedMask();
+    if (!mask) return;
+    mask.invert = el.maskInvert.checked;
     drawOverlays();
     schedulePreview();
   });
-  $("resetGradient").addEventListener("click", () => resetKeys(state.spatial, SPATIAL_DEFAULTS, [
-    "gradient_enabled", "gradient_type", "gradient_exposure", "gradient_saturation",
-    "gradient_full_x", "gradient_full_y", "gradient_zero_x", "gradient_zero_y"
-  ]));
+  // Showing the tint is a viewing aid, not an edit, so it skips history.
+  el.maskOverlayToggle.addEventListener("change", (event) => {
+    event.stopPropagation();
+    state.showMaskOverlay = el.maskOverlayToggle.checked;
+    drawOverlays();
+  });
+  $("maskDuplicate").addEventListener("click", duplicateSelectedMask);
+  $("maskDelete").addEventListener("click", deleteSelectedMask);
+
+  // Undo / redo. Any control's "change" event marks the end of an edit.
+  document.addEventListener("change", commitHistory);
+  el.undo.addEventListener("click", undo);
+  el.redo.addEventListener("click", redo);
+  document.addEventListener("keydown", (event) => {
+    if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
+    // Leave text boxes alone so their own undo keeps working.
+    const target = event.target;
+    if (target instanceof HTMLElement && (target.isContentEditable
+      || (target.tagName === "INPUT" && !["range", "checkbox", "radio", "button", "color"].includes(target.type))
+      || target.tagName === "TEXTAREA")) return;
+    const key = event.key.toLowerCase();
+    if (key === "z" && !event.shiftKey) undo();
+    else if ((key === "z" && event.shiftKey) || key === "y") redo();
+    else return;
+    event.preventDefault();
+  });
 
   // Inspect tab: analysis bounding box.
   el.regionSelect.addEventListener("click", () => setTool(state.tool === "region" ? null : "region"));
@@ -1384,6 +1613,24 @@ function installEvents() {
       toast("Box coordinates saved as JSON.");
     } catch (error) {
       status("Could not export the box: " + error.message, true);
+    }
+  });
+
+  // Turn the analysis box into a rectangle mask, then show it in Masks.
+  el.regionToMask.addEventListener("click", () => {
+    const box = state.regionBox;
+    if (!box) return;
+    const count = state.masks.length;
+    addMask("rectangle", {
+      x: (box.x + box.width / 2) / state.width,
+      y: (box.y + box.height / 2) / state.height,
+      width: Math.max(0.02, box.width / state.width),
+      height: Math.max(0.02, box.height / state.height),
+      feather: 0.2
+    });
+    if (state.masks.length > count) {
+      panel.showPanel("masks");
+      toast("Box turned into a mask. Adjust it in the Masks tab.");
     }
   });
 

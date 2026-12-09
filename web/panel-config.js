@@ -19,8 +19,19 @@
  * Which settings object a control belongs to.
  *  - "color"   -> state.settings, validated by color-engine.js
  *  - "spatial" -> state.spatial, validated by spatial-engine.js
+ *  - "mask"    -> the selected mask, validated by mask-engine.js
  */
-export const SOURCES = Object.freeze({ COLOR: "color", SPATIAL: "spatial" });
+export const SOURCES = Object.freeze({ COLOR: "color", SPATIAL: "spatial", MASK: "mask" });
+
+/**
+ * Engine controls that are intentionally NOT shown. The single regional
+ * gradient from Web v0.4 was replaced by masks; old presets that use it are
+ * converted to a mask when loaded (see maskFromLegacyGradient).
+ */
+export const LEGACY_CONTROLS = Object.freeze([
+  "spatial:gradient_exposure",
+  "spatial:gradient_saturation"
+]);
 
 /**
  * Each panel is one tab in the interface.
@@ -40,6 +51,8 @@ export const SOURCES = Object.freeze({ COLOR: "color", SPATIAL: "spatial" });
  *              decimals  digits after the decimal point
  *              signed    show "+" for positive numbers (good for +/- edits)
  *              suffix    unit text such as "EV", "°" or "×"
+ *              scale     optional display multiplier, e.g. 100 to show
+ *                        a 0..1 value as 0..100 "%"
  */
 export const PANELS = Object.freeze([
   {
@@ -92,13 +105,23 @@ export const PANELS = Object.freeze([
     ]
   },
   {
-    id: "local",
-    label: "Local",
-    icon: "gradient",
-    title: "Regional gradient",
+    // Sliders here edit the SELECTED mask (see mask-engine.js).
+    id: "masks",
+    label: "Masks",
+    icon: "mask",
+    title: "Masks",
     controls: [
-      { source: "spatial", id: "gradient_exposure", short: "Exposure", format: { decimals: 2, signed: true, suffix: "EV" } },
-      { source: "spatial", id: "gradient_saturation", short: "Saturation", format: { decimals: 2, signed: false, suffix: "×" } }
+      { source: "mask", id: "exposure", short: "Exposure", format: { decimals: 2, signed: true, suffix: "EV" } },
+      { source: "mask", id: "feather", short: "Feather", format: { decimals: 0, signed: false, suffix: "%", scale: 100 } },
+      { source: "mask", id: "contrast", short: "Contrast", format: { decimals: 2, signed: false, suffix: "×" } },
+      { source: "mask", id: "highlights", short: "Highlights", format: { decimals: 2, signed: true, suffix: "" } },
+      { source: "mask", id: "shadows", short: "Shadows", format: { decimals: 2, signed: true, suffix: "" } },
+      { source: "mask", id: "saturation", short: "Saturation", format: { decimals: 2, signed: false, suffix: "×" } },
+      { source: "mask", id: "vibrance", short: "Vibrance", format: { decimals: 2, signed: true, suffix: "" } },
+      { source: "mask", id: "temperature", short: "Warmth", format: { decimals: 2, signed: true, suffix: "" } },
+      { source: "mask", id: "tint", short: "Tint", format: { decimals: 2, signed: true, suffix: "" } },
+      { source: "mask", id: "sharpness", short: "Sharpness", format: { decimals: 2, signed: false, suffix: "" } },
+      { source: "mask", id: "amount", short: "Amount", format: { decimals: 0, signed: false, suffix: "%", scale: 100 } }
     ]
   },
   {

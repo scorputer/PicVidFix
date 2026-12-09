@@ -36,14 +36,14 @@ test("forced pan (Space or middle button) only pans when there is room", () => {
 });
 
 test("active tools take priority over handles and the divider", () => {
-  const busy = { pointerCount: 1, onGradientHandle: true, nearSplit: true, canPan: true };
+  const busy = { pointerCount: 1, onMaskHandle: true, nearSplit: true, canPan: true };
   assert.equal(chooseDragAction({ ...busy, tool: "patch" }), DRAG_ACTIONS.PATCH);
   assert.equal(chooseDragAction({ ...busy, tool: "region" }), DRAG_ACTIONS.REGION);
 });
 
-test("gradient handles win over the divider", () => {
-  assert.equal(chooseDragAction({ pointerCount: 1, onGradientHandle: true, nearSplit: true }),
-    DRAG_ACTIONS.GRADIENT);
+test("mask handles win over the divider", () => {
+  assert.equal(chooseDragAction({ pointerCount: 1, onMaskHandle: true, nearSplit: true }),
+    DRAG_ACTIONS.MASK);
 });
 
 test("near the divider drags it, even when zoomed in", () => {

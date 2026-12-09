@@ -36,7 +36,7 @@
         <span class="brand-mark" aria-hidden="true">◈</span>
         <span class="brand-name">PicVid<span class="brand-accent">Fix</span></span>
         <!-- app.js fills this in from version.js; the text here is a fallback. -->
-        <span class="brand-version" id="appVersion">Web 0.4.1</span>
+        <span class="brand-version" id="appVersion">Web 0.5.0</span>
       </a>
       <span class="privacy-chip" title="Photos are processed in this browser and never uploaded">
         <span class="privacy-dot" aria-hidden="true"></span><span class="privacy-text">On-device</span>
@@ -61,7 +61,7 @@
             <button type="button" role="menuitem" id="resetAllButton">Reset all adjustments</button>
             <hr>
             <a role="menuitem" href="https://github.com/scorputer/PicVidFix" target="_blank" rel="noopener noreferrer">Source &amp; desktop app ↗</a>
-            <p class="menu-version" id="menuVersion">PicVidFix Web 0.4.1</p>
+            <p class="menu-version" id="menuVersion">PicVidFix Web 0.5.0</p>
           </div>
         </div>
       </div>
@@ -96,7 +96,7 @@
             <canvas id="correctedCanvas" aria-label="Corrected photo"></canvas>
             <!-- Overlay canvases only draw guides; pointer events pass through. -->
             <canvas id="selectionCanvas" class="overlay" hidden></canvas>
-            <canvas id="gradientCanvas" class="overlay" hidden></canvas>
+            <canvas id="maskCanvas" class="overlay" hidden></canvas>
             <canvas id="regionCanvas" class="overlay" hidden></canvas>
             <span class="image-tag tag-before">Before</span>
             <span class="image-tag tag-after">After</span>
@@ -126,6 +126,14 @@
             <button type="button" role="radio" data-compare="before" aria-checked="false">Before</button>
             <button type="button" role="radio" data-compare="split" aria-checked="true">Split</button>
             <button type="button" role="radio" data-compare="after" aria-checked="false">After</button>
+          </div>
+          <div class="history-cluster" role="group" aria-label="Undo and redo">
+            <button type="button" class="icon-button" id="undoButton" aria-label="Undo" title="Undo (Ctrl+Z)" disabled>
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg>
+            </button>
+            <button type="button" class="icon-button" id="redoButton" aria-label="Redo" title="Redo (Ctrl+Shift+Z)" disabled>
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 14l5-5-5-5"/><path d="M20 9H9a5 5 0 0 0 0 10h3"/></svg>
+            </button>
           </div>
           <div class="zoom-cluster" role="group" aria-label="Zoom">
             <button type="button" class="icon-button" id="zoomOut" aria-label="Zoom out" title="Zoom out">−</button>
@@ -201,29 +209,41 @@
             <p class="hint">The canvas size is kept, so rotated corners become transparent in the exported PNG.</p>
           </section>
 
-          <section class="tool-section" id="panel-local" hidden>
-            <h2 class="section-title">Regional gradient</h2>
-            <div class="extras">
-              <label class="switch">
-                <input type="checkbox" id="gradientEnabled">
-                <span class="switch-track" aria-hidden="true"></span>
-                <span>Enable</span>
-              </label>
-              <div class="segmented segmented-small" role="radiogroup" aria-label="Gradient shape">
-                <button type="button" role="radio" data-gradient-type="linear" aria-checked="true">Linear</button>
-                <button type="button" role="radio" data-gradient-type="radial" aria-checked="false">Radial</button>
+          <section class="tool-section" id="panel-masks" hidden>
+            <h2 class="section-title">Masks</h2>
+            <!-- Mask list (filled by app.js) followed by "add" buttons. -->
+            <div class="mask-bar">
+              <div class="mask-list" id="maskList" role="group" aria-label="Masks"></div>
+              <div class="mask-add" role="group" aria-label="Add a mask">
+                <button type="button" class="chip chip-add" data-add-mask="rectangle">＋ Rectangle</button>
+                <button type="button" class="chip chip-add" data-add-mask="ellipse">＋ Ellipse</button>
+                <button type="button" class="chip chip-add" data-add-mask="linear">＋ Linear</button>
               </div>
+            </div>
+            <p class="mask-empty" id="maskEmpty">Add a mask to adjust only part of the photo, with a soft edge you control.</p>
+            <!-- Options for the selected mask. -->
+            <div class="mask-options" id="maskOptions" hidden>
               <label class="switch">
-                <input type="checkbox" id="showGradientHandles" checked>
+                <input type="checkbox" id="maskEnabled" checked>
                 <span class="switch-track" aria-hidden="true"></span>
-                <span>Handles</span>
+                <span>On</span>
               </label>
-              <button type="button" class="btn btn-ghost btn-small" id="swapGradient">Swap</button>
-              <button type="button" class="btn btn-ghost btn-small" id="resetGradient">Reset</button>
+              <label class="switch">
+                <input type="checkbox" id="maskInvert">
+                <span class="switch-track" aria-hidden="true"></span>
+                <span>Invert</span>
+              </label>
+              <label class="switch">
+                <input type="checkbox" id="maskOverlay">
+                <span class="switch-track" aria-hidden="true"></span>
+                <span>Show</span>
+              </label>
+              <button type="button" class="btn btn-ghost btn-small" id="maskDuplicate">Duplicate</button>
+              <button type="button" class="btn btn-ghost btn-small btn-danger" id="maskDelete">Delete</button>
             </div>
             <div class="chip-row" data-chips></div>
             <div class="control-list" data-controls></div>
-            <p class="hint">Drag <strong>● Full</strong> onto the area to correct and <strong>○ Fade</strong> toward the area to leave alone.</p>
+            <p class="hint">Drag the round handle to move a mask and the square handle to resize it. <strong>Feather</strong> sets how wide the soft edge is; <strong>Show</strong> tints the affected area. Linear masks fade from <strong>● Full</strong> to <strong>○ Fade</strong>.</p>
           </section>
 
           <section class="tool-section" id="panel-inspect" hidden>
@@ -234,6 +254,7 @@
               <button type="button" class="btn btn-ghost btn-small" id="regionSelect" aria-pressed="false">Draw box</button>
               <button type="button" class="btn btn-ghost btn-small" id="regionClear" disabled>Clear box</button>
               <button type="button" class="btn btn-ghost btn-small" id="regionExport" disabled>Box JSON ↓</button>
+              <button type="button" class="btn btn-ghost btn-small" id="regionToMask" disabled>Box → mask</button>
             </div>
             <dl class="readouts">
               <div><dt>Photo</dt><dd id="dimensions">No photo open</dd></div>
@@ -241,7 +262,7 @@
               <div><dt>Box</dt><dd><output id="regionReadout">None</output></dd></div>
               <div><dt>Corners</dt><dd><output id="regionCorners">—</output></dd></div>
             </dl>
-            <p class="hint">Pinch or Ctrl + scroll to zoom, drag to pan, double-tap to zoom in. Coordinates are zero-based full-resolution pixels; the box is never drawn into exports.</p>
+            <p class="hint">Pinch or Ctrl + scroll to zoom, drag to pan, double-tap to zoom in. Coordinates are zero-based full-resolution pixels; the box is never drawn into exports. <strong>Box → mask</strong> turns the box into a rectangle mask.</p>
           </section>
         </div>
 

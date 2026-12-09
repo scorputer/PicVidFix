@@ -7,7 +7,7 @@ original Python `HueSatVal3.py` engine.
 
 | Edition | Status | How to run |
 | --- | --- | --- |
-| **Web v0.4.1** | Touch-friendly browser photo editor for phones, tablets and desktops (no server uploads) | **[Open it online](https://scorputer.github.io/PicVidFix/web/)** (GitHub Pages), or serve `web/` locally |
+| **Web v0.5.0** | Touch-friendly browser photo editor for phones, tablets and desktops (no server uploads) | **[Open it online](https://scorputer.github.io/PicVidFix/web/)** (GitHub Pages), or serve `web/` locally |
 | **Desktop v1.7** | Python image/video editor with dynamic subject-region exposure and region inspector | `py video_color_gui.py` |
 | **Standalone v1.5** | Same desktop app in a single Python file | `py HueSatVal_v1_5_standalone.py` |
 
@@ -25,18 +25,22 @@ py -m http.server 8787
 
 Open **http://localhost:8787/web/** in your browser.
 
-Web v0.4.1 has a redesigned, mobile-first interface:
+Web v0.5.0 has a mobile-first interface, masks and undo/redo:
 
 - **Phones:** the photo fills the screen; a bottom tab bar (Light, Color,
-  Balance, Geometry, Local, Inspect) and a row of chips choose one large,
+  Balance, Geometry, Masks, Inspect) and a row of chips choose one large,
   thumb-friendly slider at a time.
 - **Desktops and tablets:** a sidebar lists every slider in the active tab.
 - **Touch gestures:** drag the before/after divider with a finger, pinch to
   zoom, drag to pan, double-tap to zoom in and out.
 - Exposure, tone, color, sharpness, white balance (pick a neutral area),
-  selective blue recoloring, straighten/perspective/flip, a draggable
-  linear or radial regional gradient, presets, full-resolution PNG export,
-  and a pixel-exact analysis bounding box with JSON export.
+  selective blue recoloring, straighten/perspective/flip, presets,
+  full-resolution PNG export, and a pixel-exact analysis bounding box with
+  JSON export.
+- **Masks:** apply exposure, tone, color and sharpness to part of the photo
+  with up to 8 rectangle, ellipse or linear masks, each with an adjustable
+  feathered (soft) edge, invert and strength.
+- **Undo and redo** for every edit (buttons, Ctrl+Z, Ctrl+Shift+Z / Ctrl+Y).
 
 Preview and export use the same JavaScript processing function. For speed, the
 preview runs at a reduced resolution while export runs at full resolution,

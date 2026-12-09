@@ -8,10 +8,10 @@
 import { correctImage } from "./spatial-engine.js";
 
 self.onmessage = (event) => {
-  const { id, width, height, buffer, settings, spatial, mode } = event.data;
+  const { id, width, height, buffer, settings, spatial, masks = [], mode } = event.data;
   try {
     const { before, after } = correctImage(
-      new Uint8ClampedArray(buffer), width, height, settings, spatial
+      new Uint8ClampedArray(buffer), width, height, settings, spatial, masks
     );
     if (mode === "preview") {
       self.postMessage(

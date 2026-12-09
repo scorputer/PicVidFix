@@ -1,5 +1,25 @@
 # Change history
 
+## Web v0.5.0: masks and undo/redo
+
+- **Masks (new Masks tab, replacing Local).** Add up to 8 rectangle, ellipse
+  or linear masks. Each has its own exposure, contrast, highlights, shadows,
+  saturation, vibrance, warmth, tint and sharpness, plus **Feather** (the
+  width of the soft edge), **Amount** (overall strength), **Invert** and an
+  on/off switch. Masks are moved and resized with on-photo handles that
+  take priority over the before/after divider, and **Show** tints the
+  selected mask's area.
+- **Box → mask** in the Inspect tab turns the analysis box into a
+  rectangle mask.
+- **Undo and redo** for every edit: ↶ ↷ buttons under the photo, Ctrl+Z,
+  and Ctrl+Shift+Z or Ctrl+Y. Up to 100 steps.
+- Presets are now version 2 and include masks. Version 1 presets with the
+  old regional gradient switched on are converted to an equivalent mask.
+- On narrow phones the zoom + and − buttons are hidden to make room for
+  undo/redo; pinch, double-tap and the Fit/100% button still zoom.
+- New modules `mask-engine.js` and `history.js`, with unit tests, plus
+  browser tests for masks, undo/redo and Box → mask.
+
 ## Web v0.4.1: one source of truth for the version number
 
 - The version shown in the page header and the ⋯ menu now comes from a
