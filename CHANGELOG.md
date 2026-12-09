@@ -29,7 +29,8 @@
 - Presets are version 2 (masks and object frame ranges); older presets
   still load.
 - Fixed: exporting with subject exposure switched on crashed when the clip
-  had not been analyzed first.
+  had not been analyzed first. The archived standalone v1.5 edition
+  (`HueSatVal_v1_5_standalone.py`) had the same crash and is fixed too.
 - Fixed: changing a subject-exposure setting no longer clears the selected
   object and the ring light settings.
 - New modules `mask_engine.py`, `edit_history.py`, `desktop_logic.py` and

@@ -113,6 +113,16 @@ class VideoExportTests(unittest.TestCase):
         frames = self.export(auto=auto)
         self.assertEqual(len(frames), FRAMES)
 
+    def test_standalone_edition_subject_exposure_export(self):
+        # The archived v1.5 single-file edition had the same crash.
+        import HueSatVal_v1_5_standalone as standalone
+
+        standalone.export_video(
+            self.source, self.output, standalone.ColorSettings(), threading.Event(),
+            lambda _done, _total: None,
+            auto=standalone.AutoExposureSettings(enabled=True, target=200.0))
+        self.assertEqual(len(read_frames(self.output)), FRAMES)
+
 
 class DesktopWindowTests(unittest.TestCase):
     """Open the real window, edit, undo and redo (skipped without a display)."""
