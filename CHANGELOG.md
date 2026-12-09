@@ -1,5 +1,41 @@
 # Change history
 
+## Desktop v2.0: new interface, masks with frame ranges, undo/redo
+
+- **Redesigned window with the same layout as the web edition**: a dark
+  theme, a top bar (Open, Export, ⋯ menu), one large before/after viewer
+  with a draggable divider and Before / Split / After buttons, and a tabbed
+  sidebar (Light, Color, Balance, Masks, Subject, Inspect) instead of one
+  long scrolling panel. Sliders show values with units, accept typed
+  numbers (comma decimals included) and have reset buttons; switches
+  replace checkboxes.
+- **Video timeline**: play/pause, frame stepping (← →, Shift for 10 frames),
+  an exact frame-number field and a timecode.
+- **Masks** (new Masks tab): up to 8 rectangle, ellipse, linear or
+  whole-frame masks with feather, amount, invert, on/off and their own
+  exposure, contrast, highlights, shadows, saturation, vibrance, warmth,
+  tint and sharpness. Handles on the picture move and resize them; Show
+  tints the area. Same mask format as Web v0.5.0.
+- **Frame ranges**: each mask (and the selected object) can be limited to a
+  range of frames, with an optional fade in/out. Set them by typing, with
+  "Use current", or with the I and O keys; the range is shown on the
+  timeline. This replaces the object's "selected frame only / FIXED mask"
+  choice.
+- **Undo and redo** for every edit: ↶ ↷ buttons, Ctrl+Z, Ctrl+Y and
+  Ctrl+Shift+Z.
+- Picking a neutral area and selecting the subject-exposure area now happen
+  directly on the main picture instead of in pop-up windows.
+- **Box → mask** turns the inspector's measuring box into a mask.
+- Presets are version 2 (masks and object frame ranges); older presets
+  still load.
+- Fixed: exporting with subject exposure switched on crashed when the clip
+  had not been analyzed first.
+- Fixed: changing a subject-exposure setting no longer clears the selected
+  object and the ring light settings.
+- New modules `mask_engine.py`, `edit_history.py`, `desktop_logic.py` and
+  `desktop_widgets.py`, with unit tests, real MP4 export tests and a window
+  smoke test (run under a virtual display in CI).
+
 ## Web v0.5.0: masks and undo/redo
 
 - **Masks (new Masks tab, replacing Local).** Add up to 8 rectangle, ellipse

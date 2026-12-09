@@ -8,7 +8,7 @@ original Python `HueSatVal3.py` engine.
 | Edition | Status | How to run |
 | --- | --- | --- |
 | **Web v0.5.0** | Touch-friendly browser photo editor for phones, tablets and desktops (no server uploads) | **[Open it online](https://scorputer.github.io/PicVidFix/web/)** (GitHub Pages), or serve `web/` locally |
-| **Desktop v1.7** | Python image/video editor with dynamic subject-region exposure and region inspector | `py video_color_gui.py` |
+| **Desktop v2.0** | Python photo **and video** editor with the same layout as the web edition, masks with frame ranges, undo/redo and MP4 export | `py video_color_gui.py` |
 | **Standalone v1.5** | Same desktop app in a single Python file | `py HueSatVal_v1_5_standalone.py` |
 
 ## Web quick start
@@ -71,81 +71,106 @@ py video_color_gui.py
 
 MP4 export requires a separate FFmpeg installation with `ffmpeg.exe` on PATH.
 
-### Object-specific corrections (desktop v1.7)
+Desktop v2.0 has the same layout as the web edition, plus video:
 
-Select **Select object...** in the main toolbar, or **Select / refine
-object...** in the scrolling right-hand panel. In the object selection window:
+```
+┌──────────────────────────────────────────────┬──────────────────┐
+│ ◆ PicVidFix  Desktop 2.0      Open  Export ⋯ │ ☀  ◐  ⚖  ◎  ☺  ⌖ │ tabs
+├──────────────────────────────────────────────┤ Light  …  Inspect│
+│                                              │                  │
+│      BEFORE        │        AFTER            │ Exposure  +0.35EV│
+│                    │  (drag the divider)     │ ───────●──────── │
+│                                              │ Contrast   1.10× │
+├──────────────────────────────────────────────┤ ─────●────────── │
+│ ▶ ‹ › ━━━━━━[████ mask frames ████]━━  Frame │        …         │
+│ Before Split After   ↶ ↷           X:  Y:    │                  │
+└──────────────────────────────────────────────┴──────────────────┘
+```
+
+- **Open** takes a photo or a video. **Export** saves a corrected copy
+  (PNG/JPEG/TIFF/WebP for photos, MP4 with the original audio for videos);
+  the original file is never changed.
+- **One before/after viewer**: drag anywhere on the picture to move the
+  divider, or choose Before / Split / After. Double-click opens the
+  full-resolution zoom and measuring inspector.
+- **Timeline** (videos): play/pause, step one frame (← →, Shift for 10),
+  type an exact frame number, and see the selected mask's frame range.
+- **Tabs**: *Light* (exposure, tone), *Color* (saturation, vibrance,
+  sharpness, recolor blues), *Balance* (white balance, pick a neutral area
+  on the picture), *Masks*, *Subject* (subject-priority exposure, selected
+  object, virtual ring light) and *Inspect* (zoom, measuring box, reference
+  matching).
+- Every slider shows its value with units; click the value to type an exact
+  number, ↺ (or double-click the slider) resets it.
+- **Undo / redo** every edit: ↶ ↷ under the picture, **Ctrl+Z**, and
+  **Ctrl+Y** or **Ctrl+Shift+Z**. The ⋯ menu lists all keyboard shortcuts.
+
+### Masks and frame ranges
+
+A mask applies its own exposure, contrast, highlights, shadows, saturation,
+vibrance, warmth, tint and sharpness to part of the picture, with a soft
+edge (**Feather**) that blends into the rest. Add a **Rectangle**,
+**Ellipse**, **Linear** (graduated) or **Whole frame** mask (up to 8); drag
+the round handle to move it and the square handle to resize it. **Invert**
+swaps inside and outside, **Amount** scales the effect, and **Show** tints
+the area it covers.
+
+On a video, each mask has a **frame range**: type the first and last frame
+(or press **I** and **O** at the current frame), and set **Fade** to ease
+the change in and out over a few frames instead of switching abruptly. The
+range is highlighted on the timeline. A *Whole frame* mask is the easy way
+to apply a change to part of a clip only. Masks stay in a fixed position on
+screen: they do not follow moving subjects (no motion tracking yet). The
+mask format matches the web edition's.
+
+### Selected object (Subject tab)
+
+**Select / refine object…** opens the object picker:
 
 1. Draw a rough rectangle around the subject, leaving some surrounding
    background. Click **Find object** to use OpenCV GrabCut segmentation.
-2. Inspect the cyan/teal highlighted mask. Select **Keep brush** or
-   **Remove brush** and paint over errors. The mouse wheel zooms; hold
-   **Space and drag** to pan.
-3. Click **Use selection**. Adjust **Object exposure**, **Object saturation**,
-   **Mask strength** and **Edge feather** in the main right-hand panel.
+2. Inspect the highlighted mask. Select **Keep brush** or **Remove brush**
+   and paint over errors. The mouse wheel zooms; hold **Space and drag** to
+   pan.
+3. Click **Use selection**, then adjust **Object exposure**, **Object
+   saturation**, **Mask strength** and **Edge feather** in the Subject tab.
 
-The object mask is **non-destructive**. The selected boundary is drawn on
-both main previews as a guide but is not embedded into the saved file. Still
-image exports use the same masked full-resolution correction as previews.
-GrabCut and brush work on a <=1200-pixel-wide analysis copy and the mask
-is resampled with feathering during full-resolution processing. This keeps
-large images responsive but means extremely fine object edges are approximate.
+On a video the object correction starts on the frame where it was selected
+only; widen it with the same **frame range** fields as masks (or **Whole
+clip**). Its outline stays in place on every frame, so export asks for
+confirmation when the range covers more than one frame. The outline is a
+guide only and is never saved into the file. Object sliders and frame
+ranges are saved in presets; the pixel mask itself is not, so select the
+object again for each photo or clip.
 
-**Video:** A newly selected object is initially corrected only on the
-frame where it was selected. To apply the same mask to every frame, check
-**Use FIXED mask across video (no motion tracking)**; video export asks
-for explicit confirmation. A fixed-position mask is useful for a stationary
-camera/subject but will NOT follow a person or object as it moves. If
-fixed-mask mode is off, the export can proceed only after acknowledging
-that object correction will be excluded. Automatic object tracking is a
-future development step.
+### More tools
 
-Object correction sliders are saved in presets, but the source-specific
-pixel mask is NOT embedded in the JSON preset. Draw a new object mask when
-changing photos or videos. The older standalone v1.5 and web editor do
-not yet include this object-selection workflow.
+- **Subject exposure (dynamic)** keeps a chosen area evenly exposed across a
+  clip: *Select subject area* (drag on the picture), then *Analyze clip*.
+- **Virtual ring light** adds (or removes) light in a soft circle; *Estimate
+  center-to-edge lighting* suggests a value. *Show guide* draws its outline
+  on the preview only.
+- **Compare photos / video frames…** (Inspect tab or ⋯ menu) matches
+  overlapping reference photos or frames and suggests a global exposure and
+  color balance you can accept.
+- **Zoom / inspect / draw box…** opens a zoomable inspector that measures
+  pixel-precise boxes and exports their coordinates as JSON. **Box → mask**
+  turns the box into a rectangle mask.
+- **Presets** (⋯ menu) save and load every adjustment, including masks.
 
-The desktop **Color references...** panel now shows source and selected
-reference side by side. When either pane displays video, it has a frame slider,
-an exact numeric frame-index field, and visible zero-based frame numbering.
-Both panes navigate independently; the **Refresh source** button reloads the
-main editor's latest selected source frame if it changed while the comparison
-panel was open. The main source/corrected previews also show their current
-video frame number.
-
-The **Virtual ring light / anti-hotspot** controls add a signed, feathered
-radial EV correction to either image or video: positive values add central
-fill light, negative values reduce central glare. Position, radius and
-feather are adjustable. **Estimate center-to-edge lighting** suggests an EV
-using medians from the source frame, but content can bias that meter; verify
-the preview. **Show ring guide in preview only** marks its center and radius
-without writing the guide into saved media. Highlight protection reduces additional brightening of near-white
-areas but cannot recover previously clipped data. This ring effect is part
-of the common Python image processing pipeline, so preview, still save and
-video export use it consistently. Ring settings are included in presets.
-
-The desktop **Compare photos / video frames...** panel accepts multiple
-reference photos and individual video frames. It uses ORB feature matching
-and RANSAC to detect overlapping content, estimates consensus exposure and
-relative B/G/R balance, and displays a 6×8 map of suggested regional EV
-shifts. You can explicitly accept the *global* estimate; local shifts are
-analysis-only until spatial application is implemented. Unmatched references
-never trigger an automatic correction. For now this workflow requires
-approximately the same scene, not unrelated cinematic style references.
-
-The desktop app retains manual color adjustment, image mode, video mode,
-subject-priority exposure analysis over a fixed frame region, presets and
-MP4 export. **Inspect / Draw box** opens a zoomable, panning ROI inspector
-that can export pixel-precise rectangle coordinates as JSON. Hovering over
-either main preview now displays full-resolution cursor coordinates.
-Double-click either main preview, or use **Zoom / Inspect / Box**, to open
-the zoomable desktop region inspector. The main panels are fit-to-window. Preview playback is silent. Variable-frame-rate and HDR handling
-are outside its current scope.
+Previews run the real full-resolution pipeline and only shrink the result
+for display, so the preview matches the export. Playback is silent and may
+drop frames when processing is heavy; exports keep the original audio.
+Variable-frame-rate and HDR video are outside the current scope.
 
 ## Project layout
 
 - `web/`: Browser photo editor (static HTML/CSS/JavaScript), unit and browser tests, and docs
-- `video_color_gui.py`: Current Python GUI
+- `video_color_gui.py`: Desktop app: window, preview and photo/video export
+- `desktop_widgets.py`: Desktop dark theme, sliders, switches and timeline
+- `desktop_logic.py`: Pure desktop interface logic (viewer geometry, timeline, value formatting)
+- `mask_engine.py`: Shape masks, soft edges and video frame ranges
+- `edit_history.py`: Undo/redo history
 - `color_pipeline.py`: Shared Python correction engine
 - `region_inspector.py`: Dedicated desktop zoom/pan and ROI annotation tool
 - `reference_match.py`: Robust overlap detection and multi-reference EV/color comparisons
@@ -154,7 +179,7 @@ are outside its current scope.
 - `light_ring.py`: Radial exposure field and optional center/edge metering
 - `object_mask.py`: GrabCut segmentation, manual brush editing and local pixel correction
 - `object_dialog.py`: Zoomable object picker and foreground/background mask refinement
-- `tests/test_object_mask.py`: Object-selection, static-video and correction-parity regressions
+- `tests/`: Desktop unit tests, including masks, frame ranges, real MP4 exports and a window smoke test
 - `HueSatVal_v1_5_standalone.py`: Historical all-in-one v1.5 desktop version
   (does **not** yet include the new region inspector)
 - `baseline/`: Original unmodified `HueSatVal3.py`
@@ -186,7 +211,8 @@ npm run test:e2e
 GitHub Actions runs all of these automatically on every push and pull
 request that touches `web/`.
 
-Desktop test requirements:
+Desktop tests (the MP4 export tests need FFmpeg and are skipped without it;
+the window test needs a display and is skipped without one):
 
 ```powershell
 py -m unittest discover -s tests -v
