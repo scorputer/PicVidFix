@@ -1,3 +1,9 @@
+# Checks for the browser edition in web/.
+#
+# Two jobs run in parallel:
+#   web-tests  fast syntax checks and unit tests (no packages needed)
+#   web-e2e    opens the real page in headless Chromium and drives it with
+#              simulated touch and mouse input (needs Playwright)
 name: PicVidFix Web checks
 
 on:
@@ -10,17 +16,42 @@ on:
       - 'web/**'
       - '.github/workflows/web-tests.yml'
 
+permissions:
+  contents: read
+
 jobs:
   web-tests:
+    name: Syntax and unit tests
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
       - name: Check JavaScript syntax
-        working-directory: web
         run: npm run check
-      - name: Run browser-engine unit tests
-        working-directory: web
+      - name: Run unit tests
         run: npm test
+
+  web-e2e:
+    name: Browser tests (touch and mouse)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      # Playwright is installed only for this job; the app itself has no
+      # dependencies. The version is pinned so results are reproducible.
+      - name: Install Playwright
+        run: npm install --no-save --no-package-lock playwright@1.63.0
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Run browser tests
+        run: npm run test:e2e
