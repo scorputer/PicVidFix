@@ -57,6 +57,7 @@ import {
 } from "./interaction.js";
 import { fromColorInputValue, toColorInputValue } from "./control-values.js";
 import { createControlPanel } from "./controls-ui.js";
+import { APP_VERSION, versionLabel } from "./version.js";
 import {
   canvasPixelRatio,
   drawGradientGuide,
@@ -1416,6 +1417,11 @@ function installEvents() {
 /* ====================================================================== */
 /* Start-up                                                               */
 /* ====================================================================== */
+
+// Show the version from version.js, so the page always matches the code.
+$("appVersion").textContent = versionLabel();
+$("menuVersion").textContent = "PicVidFix " + versionLabel();
+document.documentElement.dataset.version = APP_VERSION;
 
 installEvents();
 installMenu();

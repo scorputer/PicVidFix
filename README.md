@@ -7,7 +7,7 @@ original Python `HueSatVal3.py` engine.
 
 | Edition | Status | How to run |
 | --- | --- | --- |
-| **Web v0.4.0** | Touch-friendly browser photo editor for phones, tablets and desktops (no server uploads) | **[Open it online](https://scorputer.github.io/PicVidFix/web/)** (GitHub Pages), or serve `web/` locally |
+| **Web v0.4.1** | Touch-friendly browser photo editor for phones, tablets and desktops (no server uploads) | **[Open it online](https://scorputer.github.io/PicVidFix/web/)** (GitHub Pages), or serve `web/` locally |
 | **Desktop v1.7** | Python image/video editor with dynamic subject-region exposure and region inspector | `py video_color_gui.py` |
 | **Standalone v1.5** | Same desktop app in a single Python file | `py HueSatVal_v1_5_standalone.py` |
 
@@ -25,7 +25,7 @@ py -m http.server 8787
 
 Open **http://localhost:8787/web/** in your browser.
 
-Web v0.4.0 has a redesigned, mobile-first interface:
+Web v0.4.1 has a redesigned, mobile-first interface:
 
 - **Phones:** the photo fills the screen; a bottom tab bar (Light, Color,
   Balance, Geometry, Local, Inspect) and a row of chips choose one large,

@@ -1,4 +1,4 @@
-# PicVidFix Web v0.4.0
+# PicVidFix Web v0.4.1
 
 A free photo editor that runs entirely in your browser. Photos are processed
 on your own device: nothing is uploaded, and there are no accounts, ads,
@@ -136,6 +136,7 @@ JavaScript modules served as static files.
 | `spatial-engine.js` | Geometry warp and regional gradient |
 | `worker.js` | Runs the engines in a background thread for preview and export |
 | `viewport-zoom.js`, `pixel-coordinates.js`, `region-box.js` | Zoom, coordinate and box math |
+| `version.js` | The app's version number: the one place to change it |
 | `scripts/check-syntax.mjs` | Syntax-checks every `.js` file |
 
 Image processing modules have no DOM dependencies, so the same code runs in
@@ -178,6 +179,19 @@ npm run test:e2e
 
 GitHub Actions (`.github/workflows/web-tests.yml`) runs both on every push
 and pull request that changes `web/`.
+
+### Releasing a new version
+
+The version number lives in one place: `APP_VERSION` in `version.js`. The
+page header and ⋯ menu read it from there. To release:
+
+1. Change `APP_VERSION`, following [Semantic Versioning](https://semver.org):
+   bug fixes raise the last number (0.4.1 → 0.4.2), new features the middle
+   one (0.4.2 → 0.5.0).
+2. Run `npm test`. `tests/version.test.mjs` names every other file that must
+   match (`package.json`, the `index.html` fallback, this README's title,
+   the root README table and a new `CHANGELOG.md` entry).
+3. Update those files, commit, and open a pull request.
 
 ### Publish
 

@@ -379,6 +379,11 @@ button:disabled { cursor: not-allowed; opacity: 0.45; }
 .menu-list a:hover,
 .menu-list :focus-visible { background: var(--surface-3); outline: none; }
 .menu-list hr { margin: 6px 4px; border: 0; border-top: 1px solid var(--border); }
+.menu-version {
+  margin: 4px 12px 6px;
+  color: var(--muted);
+  font-size: 12px;
+}
 
 .workspace {
   flex: 1;

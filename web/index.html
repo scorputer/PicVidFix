@@ -35,7 +35,8 @@
       <a class="brand" href="./" aria-label="PicVidFix home">
         <span class="brand-mark" aria-hidden="true">◈</span>
         <span class="brand-name">PicVid<span class="brand-accent">Fix</span></span>
-        <span class="brand-version">Web 0.4</span>
+        <!-- app.js fills this in from version.js; the text here is a fallback. -->
+        <span class="brand-version" id="appVersion">Web 0.4.1</span>
       </a>
       <span class="privacy-chip" title="Photos are processed in this browser and never uploaded">
         <span class="privacy-dot" aria-hidden="true"></span><span class="privacy-text">On-device</span>
@@ -60,6 +61,7 @@
             <button type="button" role="menuitem" id="resetAllButton">Reset all adjustments</button>
             <hr>
             <a role="menuitem" href="https://github.com/scorputer/PicVidFix" target="_blank" rel="noopener noreferrer">Source &amp; desktop app ↗</a>
+            <p class="menu-version" id="menuVersion">PicVidFix Web 0.4.1</p>
           </div>
         </div>
       </div>

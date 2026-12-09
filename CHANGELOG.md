@@ -1,5 +1,16 @@
 # Change history
 
+## Web v0.4.1: one source of truth for the version number
+
+- The version shown in the page header and the ⋯ menu now comes from a
+  single file, `web/version.js`, instead of being typed by hand into the HTML
+  (the header had read "Web 0.4" rather than the full version).
+- New `tests/version.test.mjs` fails if `package.json`, the HTML fallback
+  text, either README or `CHANGELOG.md` disagree with `version.js`.
+- The web README explains how to release a new version.
+- Documentation: GitHub Pages now publishes directly from `main`; the
+  separate `gh-pages` branch is no longer used.
+
 ## Web v0.4.0: redesigned, touch-friendly interface
 
 - **New mobile-first layout.** On phones the photo fills the screen, with a

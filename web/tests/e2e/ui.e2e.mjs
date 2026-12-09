@@ -19,6 +19,7 @@ import { readFile } from "node:fs/promises";
 import { dirname, extname, join, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium, devices } from "playwright";
+import { APP_VERSION } from "../../version.js";
 
 const webRoot = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 
@@ -312,8 +313,11 @@ test("desktop: before/after buttons and Ctrl + wheel zoom", async () => {
 
 test("desktop: menu opens, closes with Escape, and export saves a PNG", async () => {
   const { context, page, errors } = await openEditor(DESKTOP);
+  // The header and menu show the version from version.js.
+  assert.equal(await page.textContent("#appVersion"), "Web " + APP_VERSION);
   await page.click("#menuButton");
   assert.equal(await page.isVisible("#appMenu"), true);
+  assert.equal(await page.textContent("#menuVersion"), "PicVidFix Web " + APP_VERSION);
   await page.keyboard.press("Escape");
   assert.equal(await page.isVisible("#appMenu"), false);
 
